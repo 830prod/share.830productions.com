@@ -204,24 +204,28 @@ window.Site = (() => {
     img.onload = () => {
       const c = document.createElement('canvas'); c.width = c.height = 180;
       const x = c.getContext('2d'); x.fillStyle = t.bg; x.fillRect(0, 0, 180, 180);
-      const k = Math.min(120 / img.width, 120 / img.height), w = img.width * k, h = img.height * k;
+      const k = Math.min(140 / img.width, 140 / img.height), w = img.width * k, h = img.height * k;
       if (!ev.logo) x.globalAlpha = .85;
       x.drawImage(img, (180 - w) / 2, (180 - h) / 2, w, h);
       const url = c.toDataURL('image/png');
       let l = document.querySelector('link[rel="apple-touch-icon"]');
       if (!l) { l = document.createElement('link'); l.rel = 'apple-touch-icon'; document.head.append(l); }
       l.href = url;
-      const fav = document.getElementById('favicon'); if (fav) fav.href = url;
+      const fav = document.getElementById('favicon') || document.querySelector('link[rel="icon"]'); if (fav) { fav.href = url; fav.type = 'image/png'; }
     };
     img.src = ev.logo || 'assets/reel.png';
   }
-  function shortcutPrompt(s) {
-    if (pageKey !== 'upload' || !event) return;
+  // The wedding's logo becomes the browser tab icon and the Home Screen icon, on every page for that wedding.
+  function brandIcons(s) {
+    if (!event || pageKey === 'studio' || pageKey === 'admin') return;
     const ev = s.event || {};
     let m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (!m) { m = document.createElement('meta'); m.name = 'apple-mobile-web-app-title'; document.head.append(m); }
     m.content = (ev.title || 'Photos').split(/\s*[·•|]\s*/)[0].slice(0, 24);
     shortcutIcon(s);
+  }
+  function shortcutPrompt(s) {
+    if (pageKey !== 'upload' || !event) return;
     const key = 'a2hs-' + event;
     let dismissed = false; try { dismissed = !!localStorage.getItem(key); } catch (e) {}
     if (!isIOS || standalone || dismissed || document.querySelector('.a2hs')) return;
@@ -249,7 +253,7 @@ window.Site = (() => {
             try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {}
             paintAll(settings);
           }
-          shortcutPrompt(settings);
+          brandIcons(settings); shortcutPrompt(settings);
         })
         .catch(() => {})
         .finally(() => resolve(settings));
