@@ -226,12 +226,23 @@ window.Site = (() => {
   }
   function shortcutPrompt(s) {
     if (pageKey !== 'upload' || !event) return;
+    const ev = s.event || {};
     const key = 'a2hs-' + event;
     let dismissed = false; try { dismissed = !!localStorage.getItem(key); } catch (e) {}
     if (!isIOS || standalone || dismissed || document.querySelector('.a2hs')) return;
-    const box = document.createElement('div'); box.className = 'a2hs'; box.setAttribute('role', 'note');
-    box.innerHTML = '<b>Keep this handy today</b><button type="button" aria-label="Dismiss">×</button><p>Tap <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> then <i>Add to Home Screen</i>. The shortcut expires in 2 days.</p>';
-    box.querySelector('button').onclick = () => { box.remove(); try { localStorage.setItem(key, '1'); } catch (e) {} };
+    const box = document.createElement('div'); box.className = 'a2hs'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Add to Home Screen');
+    box.innerHTML = '<b>Add this to your Home Screen?</b><p>Keep today’s photo page one tap away. It expires in 2 days.</p><div class="btn-row"><button class="btn" type="button" data-yes>Yes, add it</button><button class="btn outline" type="button" data-no>Not now</button></div>';
+    const close = () => { box.remove(); try { localStorage.setItem(key, '1'); } catch (e) {} };
+    box.querySelector('[data-no]').onclick = close;
+    box.querySelector('[data-yes]').onclick = async () => {
+      // iOS has no “add” command for websites. The nearest thing is opening the share sheet, where Add to Home Screen is one tap.
+      const title = (ev.title || 'Photos').split(/\s*[·•|]\s*/)[0];
+      box.querySelector('b').textContent = 'Tap “Add to Home Screen”';
+      box.querySelector('p').textContent = 'Find it in the share menu, then tap Add. It expires in 2 days.';
+      box.querySelector('.btn-row').innerHTML = '<button class="btn outline" type="button" data-done>Done</button>';
+      box.querySelector('[data-done]').onclick = close;
+      try { if (navigator.share) await navigator.share({ title, url: location.href }); } catch (e) { /* cancelled */ }
+    };
     document.body.append(box);
   }
 
