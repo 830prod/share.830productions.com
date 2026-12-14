@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-page="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin</title>
+<link rel="icon" href="assets/reel.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Crimson+Pro:ital,wght@0,400;1,400&display=swap">
+<link rel="stylesheet" href="admin.css">
+<script src="config.js"></script>
+<script src="site.js"></script>
+</head>
+<body class="admin">
+
+<section class="gate" id="gate">
+  <form class="gate-card" id="gateForm" autocomplete="off">
+    <img src="assets/reel.png" alt="">
+    <h1>Admin</h1>
+    <p>Pages, colors, wording and wedding logos.</p>
+    <label class="lbl" for="pw">Password</label>
+    <input class="in" id="pw" type="password" autocomplete="current-password" autofocus>
+    <p class="err" id="gateErr" role="alert"></p>
+    <button class="btn-a" id="gateBtn" type="submit" style="width:100%;margin-top:8px">Sign in</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <a class="mark" href="admin.html"><img src="assets/reel.png" alt=""><b>Admin</b></a>
+    <span class="grow"></span>
+    <span class="status" id="status"><i></i><span id="statusText">All changes saved</span></span>
+    <button class="btn-a ghost sm only-narrow" id="pvToggle" type="button">Preview</button>
+    <button class="btn-a ghost sm" id="discard" type="button" disabled>Discard</button>
+    <button class="btn-a" id="save" type="button" disabled>Save changes</button>
+  </header>
+
+  <div class="layout">
+    <nav class="side" id="side" aria-label="Admin"></nav>
+    <main class="pane" id="pane"></main>
+    <aside class="preview" id="preview" aria-label="Live preview">
+      <div class="pv-bar">
+        <div class="seg" id="pvPages" role="group" aria-label="Preview page"></div>
+        <select class="sel" id="pvEvent" aria-label="Preview wedding"></select>
+        <span style="flex:1"></span>
+        <div class="seg" role="group" aria-label="Device">
+          <button type="button" data-dev="desktop" aria-pressed="true">Desktop</button>
+          <button type="button" data-dev="mobile" aria-pressed="false">Phone</button>
+        </div>
+      </div>
+      <div class="pv-stage"><div class="pv-frame" id="pvFrame"><iframe id="pvIframe" title="Preview"></iframe></div></div>
+    </aside>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="admin.js"></script>
+</body>
+</html>

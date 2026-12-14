@@ -1,15 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="upload">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#031F33">
-<title>Share your photos · 830 Productions</title>
-<link rel="icon" href="assets/reel-white.png">
+<meta name="theme-color" content="#FAF8F4">
+<title>Share your photos</title>
+<link rel="icon" href="assets/reel.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="site.js"></script>
 <style>
   .flow { display: grid; gap: 24px; max-width: 640px; }
 
@@ -27,11 +29,11 @@
     outline: 1px solid transparent; outline-offset: -1px;
     transition: background var(--dur-fast) var(--ease-fade), outline-color var(--dur-fast);
   }
-  .pick svg { width: 36px; height: 36px; color: var(--haze); stroke-width: 1.5; }
-  .pick:hover .btn { background: var(--white); border-color: var(--white); }
-  .pick.over { background: var(--studio); outline-color: var(--ice); }
-  .flow:has(#files:focus-visible) .pick { outline: 2px solid var(--steel); outline-offset: 3px; }
-  .pick .note { color: var(--ice); max-width: 34ch; }
+  .pick svg { width: 36px; height: 36px; color: var(--muted); stroke-width: 1.5; }
+  .pick:hover .btn { background: var(--ink); border-color: var(--ink); }
+  .pick.over { background: var(--line-strong); outline-color: var(--ink); }
+  .flow:has(#files:focus-visible) .pick { outline: 2px solid var(--faint); outline-offset: 3px; }
+  .pick .note { color: var(--ink); max-width: 34ch; }
   .pick .desk { display: none; }
   @media (hover: hover) and (pointer: fine) { .pick .desk { display: inline; } .pick .touch { display: none; } }
 
@@ -39,9 +41,9 @@
   .progress { display: flex; align-items: center; gap: 16px; }
   .progress img { width: 40px; height: 40px; flex: none; animation: reel-spin var(--dur-reel) linear infinite; }
   .progress p { margin: 0; }
-  .progress .count { font: 500 22px/1.2 var(--font-display); color: var(--white); }
-  .meter { height: 4px; background: var(--harbor); overflow: hidden; }
-  .meter i { display: block; height: 100%; width: 0; background: var(--haze); transition: width var(--dur-base) var(--ease-cut); }
+  .progress .count { font: 500 22px/1.2 var(--font-display); color: var(--ink); }
+  .meter { height: 4px; background: var(--surface); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--muted); transition: width var(--dur-base) var(--ease-cut); }
   .step.sending .btn { justify-self: start; }
 
   .step.done { gap: 14px; padding: clamp(24px, 5vw, 36px); scroll-margin-top: 120px; }
@@ -50,16 +52,16 @@
   .step.done .btn-row { margin-top: 10px; }
 
   .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-  .tile { position: relative; aspect-ratio: 1; background: var(--harbor); overflow: hidden; }
+  .tile { position: relative; aspect-ratio: 1; background: var(--surface); overflow: hidden; }
   .tile canvas { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .4; transition: opacity var(--dur-slow) var(--ease-cut); }
   .tile.done canvas { opacity: 1; }
   .tile b {
     position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 6px;
     font: 600 9px/1.4 var(--font-display); letter-spacing: .2em; text-transform: uppercase;
-    background: var(--midnight-70); color: var(--ice);
+    background: var(--scrim-70); color: var(--ink);
   }
   .tile.done b { display: none; }
-  .tile.error b { background: var(--ice); color: var(--midnight); }
+  .tile.error b { background: var(--accent); color: var(--on-accent); }
   .tile.error canvas { opacity: .2; }
 
   .missing { padding: clamp(48px, 9vw, 96px) 0 0; max-width: 560px; }
@@ -68,33 +70,33 @@
   /* ---------- Pop-out editor ---------- */
   .editor {
     padding: 0; border: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-    background: var(--midnight); color: var(--ice);
+    background: var(--bg); color: var(--ink);
   }
   .editor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: fade-in var(--dur-base) var(--ease-fade); }
-  .editor::backdrop { background: rgba(3, 31, 51, .72); }
+  .editor::backdrop { background: rgba(20, 19, 17, .45); }
   @media (min-width: 900px) and (min-height: 620px) {
-    .editor { width: min(1120px, 94vw); height: min(800px, 92vh); margin: auto; border: 1px solid var(--border-on-dark); box-shadow: 0 24px 64px rgba(3, 31, 51, .28); }
+    .editor { width: min(1120px, 94vw); height: min(800px, 92vh); margin: auto; border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(20, 19, 17, .18); }
   }
 
   .ed-bar {
     display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0;
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 20px; border-bottom: 1px solid var(--border-on-dark);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 20px; border-bottom: 1px solid var(--line);
   }
   .ed-bar .btn { height: 40px; padding: 0 16px; font-size: 11px; }
 
   .ed-body { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
   @media (min-width: 900px) {
     .ed-body { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) 340px; }
-    .ed-side { border-left: 1px solid var(--border-on-dark); overflow-y: auto; }
+    .ed-side { border-left: 1px solid var(--line); overflow-y: auto; }
   }
 
-  .ed-stage { position: relative; background: #021626; min-height: 200px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .ed-stage { position: relative; background: var(--surface-2); min-height: 200px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .ed-stage canvas { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); }
   .ed-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
   .ed-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 14px; pointer-events: none; }
   .ed-compare {
-    position: absolute; top: 20px; left: 20px; padding: 6px 10px; background: var(--midnight-70);
-    font: 600 10px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--ice);
+    position: absolute; top: 20px; left: 20px; padding: 6px 10px; background: var(--scrim-70);
+    font: 600 10px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--ink);
   }
 
   .ed-side { display: grid; align-content: start; gap: 14px; padding: 14px 0 8px; min-width: 0; }
@@ -102,59 +104,58 @@
   .ed-strip::-webkit-scrollbar, .looks::-webkit-scrollbar { display: none; }
   @media (min-width: 900px) { .ed-strip { flex-wrap: wrap; } }
   .ed-strip button {
-    flex: none; width: 52px; height: 52px; padding: 0; border: 0; background: var(--harbor); cursor: pointer;
+    flex: none; width: 52px; height: 52px; padding: 0; border: 0; background: var(--surface); cursor: pointer;
     outline: 2px solid transparent; outline-offset: -2px; opacity: .55; transition: opacity var(--dur-fast);
   }
-  .ed-strip button[aria-current="true"] { outline-color: var(--ice); opacity: 1; }
+  .ed-strip button[aria-current="true"] { outline-color: var(--ink); opacity: 1; }
   .ed-strip canvas, .look canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-  .ed-tabs { display: flex; gap: 28px; padding: 0 20px; border-bottom: 1px solid var(--border-on-dark); }
+  .ed-tabs { display: flex; gap: 28px; padding: 0 20px; border-bottom: 1px solid var(--line); }
   .ed-tabs button {
     background: none; border: 0; padding: 10px 0 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer;
-    font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--haze);
+    font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--muted);
   }
-  .ed-tabs button[aria-selected="true"] { color: var(--white); border-bottom-color: var(--ice); }
+  .ed-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 
   .looks { display: flex; gap: 10px; overflow-x: auto; padding: 2px 20px 4px; scrollbar-width: none; }
   @media (min-width: 900px) { .looks { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .look { width: auto; } }
   .look {
     flex: none; width: 76px; display: grid; gap: 7px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
-    font: 600 10px/1.2 var(--font-display); letter-spacing: .2em; text-transform: uppercase; color: var(--haze);
+    font: 600 10px/1.2 var(--font-display); letter-spacing: .2em; text-transform: uppercase; color: var(--muted);
   }
-  .look .sw { aspect-ratio: 1; background: var(--harbor); outline: 2px solid transparent; outline-offset: -2px; overflow: hidden; }
-  .look[aria-pressed="true"] { color: var(--white); }
-  .look[aria-pressed="true"] .sw { outline-color: var(--ice); }
+  .look .sw { aspect-ratio: 1; background: var(--surface); outline: 2px solid transparent; outline-offset: -2px; overflow: hidden; }
+  .look[aria-pressed="true"] { color: var(--ink); }
+  .look[aria-pressed="true"] .sw { outline-color: var(--ink); }
 
   .adjust { display: grid; gap: 14px; padding: 2px 20px; }
   .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
-  .slider output { font: 400 15px/1 var(--font-text); color: var(--haze); min-width: 3ch; text-align: right; }
+  .slider output { font: 400 15px/1 var(--font-text); color: var(--muted); min-width: 3ch; text-align: right; }
   .range { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
-  .range::-webkit-slider-runnable-track { height: 2px; background: var(--studio); }
-  .range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; background: var(--ice); border: 0; border-radius: 0; }
-  .range::-moz-range-track { height: 2px; background: var(--studio); }
-  .range::-moz-range-thumb { width: 18px; height: 18px; background: var(--ice); border: 0; border-radius: 0; }
+  .range::-webkit-slider-runnable-track { height: 2px; background: var(--line-strong); }
+  .range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; background: var(--ink); border: 0; border-radius: 0; }
+  .range::-moz-range-track { height: 2px; background: var(--line-strong); }
+  .range::-moz-range-thumb { width: 18px; height: 18px; background: var(--ink); border: 0; border-radius: 0; }
 
   .ed-tools { display: flex; gap: 8px 22px; flex-wrap: wrap; padding: 0 20px; }
   .text-btn {
-    background: none; border: 0; padding: 8px 0; cursor: pointer; color: var(--haze);
+    background: none; border: 0; padding: 8px 0; cursor: pointer; color: var(--muted);
     font: 600 11px/1.2 var(--font-display); letter-spacing: .28em; text-transform: uppercase;
   }
-  .text-btn:hover { color: var(--white); }
+  .text-btn:hover { color: var(--ink); }
 
   .editor.no-edit .looks, .editor.no-edit .adjust, .editor.no-edit #edAll { opacity: .3; pointer-events: none; }
 
-  .ed-foot { display: flex; justify-content: flex-end; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border-on-dark); }
+  .ed-foot { display: flex; justify-content: flex-end; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
   .ed-foot .btn { width: 100%; }
   @media (min-width: 900px) { .ed-foot .btn { width: auto; } }
 </style>
 </head>
 <body>
-<img class="reel-watermark" src="assets/reel-white.png" alt="">
+<img class="reel-watermark" src="assets/reel.png" alt="">
 
 <header class="site-header">
-  <div class="stripe-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
   <div class="bar">
-    <a class="brand" href="https://830productions.com"><img src="assets/logo-white.png" alt="830 Productions" width="120" height="72"></a>
+    <a class="brand" href="./" data-event-link="upload.html"></a>
     <nav class="site-nav" aria-label="Event">
       <a id="navUpload" href="#" aria-current="page">Add photos</a>
       <a id="navGallery" href="#" hidden>Gallery</a>
@@ -164,40 +165,42 @@
 
 <main class="wrap">
   <section class="hero" id="hero">
-    <p class="eyebrow rise">Guest photos</p>
+    <p class="eyebrow rise" data-text="eyebrow">Guest photos</p>
     <h1 class="title rise d1" id="eventTitle">Share your photos</h1>
     <p class="title-meta" id="eventMeta" hidden></p>
-    <p class="lede rise d2">Send the couple what you shot today. Give each photo a look if you like, or leave it as shot.</p>
+    <p class="lede rise d2" data-text="lede">Send the couple what you shot today. Give each photo a look if you like, or leave it as shot.</p>
   </section>
+
+  <div class="custom-blocks" data-blocks="top"></div>
 
   <section class="flow" id="flow" data-state="choose" aria-label="Add your photos">
     <input class="visually-hidden" id="files" type="file" accept="image/*" multiple>
 
     <div class="step choose">
       <div class="field">
-        <label for="who">Your name · optional</label>
+        <label for="who" data-text="nameLabel">Your name · optional</label>
         <input id="who" type="text" autocomplete="name" maxlength="40" placeholder="So they know who to thank">
       </div>
-      <label class="pick panel-harbor" id="drop" for="files">
+      <label class="pick panel-surface" id="drop" for="files">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-        <span class="btn lg">Add photos</span>
+        <span class="btn lg" data-text="addBtn">Add photos</span>
         <span class="note"><span class="touch">Choose from your camera roll. You can add a look before they send.</span><span class="desk">Choose photos or drop them anywhere on this page. You can add a look before they send.</span></span>
       </label>
     </div>
 
     <div class="step sending">
       <div class="progress" aria-live="polite">
-        <img src="assets/reel-white.png" alt="">
+        <img src="assets/reel.png" alt="">
         <div>
           <p class="count" id="statusText">Getting ready</p>
-          <p class="note">Keep this page open until we’re wrapped.</p>
+          <p class="note" data-text="sendingNote">Keep this page open until we’re wrapped.</p>
         </div>
       </div>
       <div class="meter"><i id="bar"></i></div>
       <button class="btn outline" id="moreNow" type="button">Add more</button>
     </div>
 
-    <div class="step done panel-ice" id="after" tabindex="-1" role="status">
+    <div class="step done panel-surface" id="after" tabindex="-1" role="status">
       <h2 class="heading" id="afterTitle">Wrapped. Thank you.</h2>
       <p id="afterText">Your photos are in.</p>
       <div class="btn-row stack">
@@ -216,6 +219,7 @@
     <p class="lede" id="missingText">Check the QR code or link you were given, or ask the couple for a fresh one.</p>
     <a class="btn" href="./">Enter an event code</a>
   </section>
+  <div class="custom-blocks bottom" data-blocks="bottom"></div>
 </main>
 
 <dialog class="editor" id="editor" aria-labelledby="edTitle">
@@ -265,18 +269,16 @@
 </dialog>
 
 <footer class="site-footer">
-  <span class="tagline">Every frame matters.</span>
-  <a href="https://830productions.com">830productions.com</a>
+  <img class="foot-reel" src="assets/reel.png" alt="">
+  <span class="tagline"></span>
 </footer>
 
-<script src="config.js"></script>
-<script src="site.js"></script>
 <script>
 (() => {
-  const S = window.Site830, C = S.config, event = S.event;
+  const S = window.Site, C = S.config, event = S.event;
   const $ = id => document.getElementById(id);
   const flow = $('flow'), who = $('who'), input = $('files'), drop = $('drop');
-  try { who.value = localStorage.getItem('830-uploader') || ''; } catch (e) {}
+  try { who.value = localStorage.getItem('guest-uploader') || ''; } catch (e) {}
 
   function missing(msg) {
     $('hero').hidden = true; flow.hidden = true; $('missing').hidden = false;
@@ -583,7 +585,7 @@
   addEventListener('beforeunload', e => { if (busy()) { e.preventDefault(); e.returnValue = ''; } });
 
   function start(items) {
-    try { localStorage.setItem('830-uploader', who.value.trim()); } catch (e) {}
+    try { localStorage.setItem('guest-uploader', who.value.trim()); } catch (e) {}
     items.forEach(p => {
       const job = { file: p.file, edit: p.ok === false ? blankEdit() : p.edit, state: 'waiting', tile: addTile() };
       if (p.small) { paint(job.tile.firstChild, p.small, job.edit, 240); job.thumbed = true; }
@@ -691,8 +693,8 @@
     const sent = count('done'), failed = count('error');
     const photos = n => `${n} ${n === 1 ? 'photo' : 'photos'}`;
     if (!failed) {
-      $('afterTitle').textContent = 'Wrapped. Thank you.';
-      $('afterText').textContent = `${photos(sent)} ${sent === 1 ? 'is' : 'are'} in the couple’s collection.`;
+      $('afterTitle').textContent = S.t('doneTitle');
+      $('afterText').textContent = S.t('doneText') ? S.t('doneText').replace('{count}', photos(sent)) : `${photos(sent)} ${sent === 1 ? 'is' : 'are'} in the couple’s collection.`;
     } else if (sent) {
       $('afterTitle').textContent = 'Nearly wrapped.';
       $('afterText').textContent = `${photos(sent)} ${sent === 1 ? 'is' : 'are'} in. ${failed} didn’t go through — try ${failed === 1 ? 'it' : 'those'} again.`;

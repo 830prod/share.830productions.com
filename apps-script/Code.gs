@@ -1,5 +1,5 @@
 /**
- * 830 Productions — Guest Photo Uploads
+ * Guest Photo Uploads
  * Google Apps Script backend. Paste this into a new project at script.google.com.
  *
  * How it works
@@ -8,6 +8,16 @@
  *    create random folders in your Drive. You create the folder; the link works.
  *  - The folder's Drive "description" becomes the title guests see
  *    (e.g. "Sarah & Mike · June 14, 2027"). Leave it blank to use the folder name.
+ *
+ *  - Look & feel (colors, wording, wedding logos, custom text boxes) is edited in admin.html
+ *    and saved as small JSON files in Drive: _site-settings.json in the parent folder, and
+ *    _event.json inside each event folder. Saving needs the admin password.
+ *
+ * ADMIN PASSWORD
+ *   Defaults to "productions". To change it without editing code:
+ *   Project Settings (gear icon) → Script properties → Add property
+ *   Name: ADMIN_PASSWORD     Value: your password
+ *   Then redeploy: Deploy → Manage deployments → Edit → Version: New version.
  *
  * Deploy: Deploy → New deployment → Web app
  *   Execute as: Me      Who has access: Anyone
@@ -28,7 +38,8 @@ function doGet(e) {
   try {
     if (p.action === 'info') return json_(eventInfo_(p.event));
     if (p.action === 'list') return json_(listPhotos_(p.event));
-    return json_({ ok: true, service: '830 guest uploads' });
+    if (p.action === 'settings') return json_(publicSettings_(p.event));
+    return json_({ ok: true, service: 'guest uploads', admin: true });
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
@@ -38,6 +49,7 @@ function doPost(e) {
   try {
     // The site sends JSON as text/plain to avoid a CORS preflight.
     const body = JSON.parse(e.postData.contents);
+    if (body.action) return json_(admin_(body));
     return json_(savePhoto_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -66,7 +78,7 @@ function savePhoto_(body) {
   const fileName = stamp + '_' + who + '_' + original + '.' + ext;
 
   const file = folder.createFile(Utilities.newBlob(bytes, type, fileName));
-  file.setDescription('Uploaded by ' + who + ' via 830 guest uploads');
+  file.setDescription('Uploaded by ' + who + ' via guest uploads');
   if (MAKE_FILES_VIEWABLE) {
     try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
     catch (err) { /* Some Workspace accounts block link sharing; uploads still work. */ }
@@ -90,7 +102,7 @@ function listPhotos_(slug) {
     photos.push({
       id: f.getId(),
       name: f.getName(),
-      by: (f.getDescription() || '').replace('Uploaded by ', '').replace(' via 830 guest uploads', ''),
+      by: (f.getDescription() || '').replace(/^Uploaded by /, '').replace(/ via (830 )?guest uploads$/, ''),
       at: f.getDateCreated().getTime()
     });
   }
@@ -99,6 +111,143 @@ function listPhotos_(slug) {
   const str = JSON.stringify(out);
   if (str.length < 95000) cache.put('list_' + slug, str, LIST_CACHE_SECONDS); // cache limit is 100 KB
   return out;
+}
+
+// ---------- Settings (colors, wording, logos, custom text boxes) ----------
+const SETTINGS_FILE = '_site-settings.json';
+const EVENT_FILE = '_event.json';
+const DEFAULT_ADMIN_PASSWORD = 'productions';
+const PAGE_KEYS = ['home', 'upload', 'gallery', 'card'];
+
+function publicSettings_(slug) {
+  const cache = CacheService.getScriptCache();
+  let base = null;
+  const hit = cache.get('site_settings');
+  if (hit) base = JSON.parse(hit);
+  if (!base) {
+    base = readJson_(DriveApp.getFolderById(PARENT_FOLDER_ID), SETTINGS_FILE) || {};
+    const str = JSON.stringify(base);
+    if (str.length < 95000) cache.put('site_settings', str, 60);
+  }
+  const out = { ok: true, global: base.global || {}, pages: base.pages || {}, event: null };
+  if (slug && /^[a-z0-9][a-z0-9-]{1,60}$/.test(slug)) {
+    const it = DriveApp.getFolderById(PARENT_FOLDER_ID).getFoldersByName(slug);
+    if (it.hasNext()) {
+      const f = it.next();
+      out.event = Object.assign({ title: titleFor_(f, slug) }, readJson_(f, EVENT_FILE) || {});
+      out.event.title = titleFor_(f, slug);
+    }
+  }
+  return out;
+}
+
+function admin_(b) {
+  checkAdmin_(b.password);
+  const parent = DriveApp.getFolderById(PARENT_FOLDER_ID);
+  switch (b.action) {
+    case 'admin-load': {
+      const base = readJson_(parent, SETTINGS_FILE) || {};
+      const events = [];
+      const it = parent.getFolders();
+      while (it.hasNext()) {
+        const f = it.next();
+        const ev = readJson_(f, EVENT_FILE) || {};
+        events.push({ slug: f.getName(), title: titleFor_(f, f.getName()), created: f.getDateCreated().getTime(), settings: ev });
+      }
+      events.sort(function (a, c) { return c.created - a.created; });
+      return { ok: true, global: base.global || {}, pages: base.pages || {}, events: events };
+    }
+    case 'save-site': {
+      const clean = { global: cleanGlobal_(b.global), pages: cleanPages_(b.pages) };
+      writeJson_(parent, SETTINGS_FILE, clean);
+      CacheService.getScriptCache().remove('site_settings');
+      return { ok: true };
+    }
+    case 'save-event': {
+      const folder = eventFolder_(b.event);
+      writeJson_(folder, EVENT_FILE, cleanEvent_(b.settings));
+      if (typeof b.title === 'string' && b.title.trim()) folder.setDescription(b.title.trim().slice(0, 200));
+      CacheService.getScriptCache().remove('list_' + b.event);
+      return { ok: true };
+    }
+    case 'create-event': {
+      const slug = String(b.event || '');
+      if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(slug)) throw new Error('Use lowercase letters, numbers and dashes.');
+      if (parent.getFoldersByName(slug).hasNext()) throw new Error('A folder with that name already exists.');
+      const f = parent.createFolder(slug);
+      if (b.title) f.setDescription(String(b.title).slice(0, 200));
+      return { ok: true, event: slug };
+    }
+    default:
+      throw new Error('Unknown action.');
+  }
+}
+
+function checkAdmin_(pw) {
+  // The ADMIN_PASSWORD script property wins if you set one; otherwise the default below is used.
+  const stored = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD') || DEFAULT_ADMIN_PASSWORD;
+  if (String(pw || '') !== stored) { Utilities.sleep(800); throw new Error('That password is not right.'); }
+}
+
+function str_(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+function hex_(v) { return /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : ''; }
+function theme_(t) { t = t || {}; return { bg: hex_(t.bg), ink: hex_(t.ink), accent: hex_(t.accent) }; }
+
+function cleanGlobal_(g) {
+  g = g || {};
+  return {
+    siteName: str_(g.siteName, 60),
+    footerText: str_(g.footerText, 120),
+    reel: g.reel !== false,
+    reelOpacity: Math.max(0, Math.min(15, Number(g.reelOpacity) || 0))
+  };
+}
+
+function cleanPages_(pages) {
+  const out = {};
+  PAGE_KEYS.forEach(function (k) {
+    const p = (pages || {})[k] || {};
+    const text = {};
+    Object.keys(p.text || {}).slice(0, 40).forEach(function (key) {
+      if (/^[A-Za-z0-9]{1,30}$/.test(key)) text[key] = str_(p.text[key], 600);
+    });
+    out[k] = { theme: theme_(p.theme), text: text };
+  });
+  return out;
+}
+
+function cleanEvent_(e) {
+  e = e || {};
+  const logo = typeof e.logo === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(e.logo) && e.logo.length < 700000 ? e.logo : '';
+  const blocks = (Array.isArray(e.blocks) ? e.blocks : []).slice(0, 12).map(function (b) {
+    return {
+      title: str_(b.title, 120), body: str_(b.body, 1500),
+      page: ['upload', 'gallery', 'both'].indexOf(b.page) > -1 ? b.page : 'upload',
+      pos: b.pos === 'bottom' ? 'bottom' : 'top'
+    };
+  });
+  return {
+    logo: logo,
+    logoHeight: Math.max(24, Math.min(120, Number(e.logoHeight) || 44)),
+    customTheme: !!e.customTheme,
+    theme: theme_(e.theme),
+    uploadLede: str_(e.uploadLede, 400),
+    galleryLede: str_(e.galleryLede, 400),
+    blocks: blocks
+  };
+}
+
+function readJson_(folder, name) {
+  const it = folder.getFilesByName(name);
+  if (!it.hasNext()) return null;
+  try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (err) { return null; }
+}
+
+function writeJson_(folder, name, obj) {
+  const str = JSON.stringify(obj);
+  const it = folder.getFilesByName(name);
+  if (it.hasNext()) it.next().setContent(str);
+  else folder.createFile(name, str, 'application/json');
 }
 
 // ---------- Helpers ----------

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page="home">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#031F33">
-<title>Guest photos · 830 Productions</title>
+<meta name="theme-color" content="#FAF8F4">
+<title>Share your photos</title>
 <meta name="description" content="Send your photos from the day straight to the couple’s collection.">
 <script>
   // A link like …/?event=smith-wedding goes straight to that event’s upload page.
@@ -13,11 +13,13 @@
     if (e) location.replace('upload.html?event=' + encodeURIComponent(e));
   })();
 </script>
-<link rel="icon" href="assets/reel-white.png">
+<link rel="icon" href="assets/reel.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="site.js"></script>
 <style>
   .find { display: grid; grid-template-columns: minmax(0, 360px) auto; gap: 12px; align-items: end; margin-top: 36px; max-width: 560px; }
   .find .note { grid-column: 1 / -1; min-height: 1.4em; }
@@ -26,10 +28,10 @@
   .steps {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 5vw, 56px);
     padding: clamp(36px, 6vw, 64px) 0 0; margin-top: clamp(20px, 4vw, 40px);
-    border-top: 1px solid var(--border-on-dark); list-style: none; padding-left: 0;
+    border-top: 1px solid var(--line); list-style: none; padding-left: 0;
   }
-  .steps .num { font: 300 56px/1 var(--font-display); color: var(--haze); }
-  .steps h2 { font: 500 24px/1.2 var(--font-display); color: var(--white); margin: 16px 0 10px; }
+  .steps .num { font: 300 56px/1 var(--font-display); color: var(--muted); }
+  .steps h2 { font: 500 24px/1.2 var(--font-display); color: var(--ink); margin: 16px 0 10px; }
   .steps p { margin: 0; font-size: 18px; max-width: 30ch; }
   @media (max-width: 760px) {
     .steps { grid-template-columns: 1fr; }
@@ -40,28 +42,26 @@
 </style>
 </head>
 <body>
-<img class="reel-watermark" src="assets/reel-white.png" alt="">
+<img class="reel-watermark" src="assets/reel.png" alt="">
 
 <header class="site-header">
-  <div class="stripe-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
   <div class="bar">
-    <a class="brand" href="https://830productions.com"><img src="assets/logo-white.png" alt="830 Productions" width="120" height="72"></a>
-    <nav class="site-nav" aria-label="Site"><span>830 Productions</span></nav>
+    <a class="brand" href="./" data-event-link=""></a>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <p class="eyebrow rise">Guest photos</p>
-    <h1 class="title rise d1">Every guest is a second camera.</h1>
-    <p class="lede rise d2">Scan the card on your table to send your photos straight to the couple. Have an event code instead? Enter it below.</p>
+    <p class="eyebrow rise" data-text="eyebrow">Guest photos</p>
+    <h1 class="title rise d1" data-text="title">Every guest is a second camera.</h1>
+    <p class="lede rise d2" data-text="lede">Scan the card on your table to send your photos straight to the couple. Have an event code instead? Enter it below.</p>
 
     <form class="find rise d2" id="find" novalidate>
       <div class="field">
-        <label for="code">Event code</label>
+        <label for="code" data-text="codeLabel">Event code</label>
         <input id="code" name="event" placeholder="smith-wedding" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
       </div>
-      <button class="btn" id="go" type="submit">Find the event</button>
+      <button class="btn" id="go" type="submit" data-text="findBtn">Find the event</button>
       <p class="note" id="msg" role="status"></p>
     </form>
   </section>
@@ -69,33 +69,30 @@
   <ol class="steps" aria-label="How it works">
     <li>
       <div class="num" aria-hidden="true">01</div>
-      <h2>Scan</h2>
-      <p>Point your phone camera at the card on your table. No app, no account.</p>
+      <h2 data-text="step1Title">Scan</h2>
+      <p data-text="step1Text">Point your phone camera at the card on your table. No app, no account.</p>
     </li>
     <li>
       <div class="num" aria-hidden="true">02</div>
-      <h2>Choose and edit</h2>
-      <p>Pick your photos and give them a look, or send them as shot. They upload while you get back to the party.</p>
+      <h2 data-text="step2Title">Choose and edit</h2>
+      <p data-text="step2Text">Pick your photos and give them a look, or send them as shot. They upload while you get back to the party.</p>
     </li>
     <li>
       <div class="num" aria-hidden="true">03</div>
-      <h2>Now showing</h2>
-      <p>Everything lands in one gallery for the couple, alongside what everyone else caught.</p>
+      <h2 data-text="step3Title">Now showing</h2>
+      <p data-text="step3Text">Everything lands in one gallery for the couple, alongside what everyone else caught.</p>
     </li>
   </ol>
 </main>
 
 <footer class="site-footer">
-  <span class="tagline">Every frame matters.</span>
-  <span><a href="qr.html">Studio · Table cards</a></span>
-  <a href="https://830productions.com">830productions.com</a>
+  <img class="foot-reel" src="assets/reel.png" alt="">
+  <span class="tagline"></span>
 </footer>
 
-<script src="config.js"></script>
-<script src="site.js"></script>
 <script>
 (() => {
-  const S = window.Site830;
+  const S = window.Site;
   const form = document.getElementById('find'), input = document.getElementById('code');
   const msg = document.getElementById('msg'), go = document.getElementById('go');
 

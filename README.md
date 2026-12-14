@@ -1,6 +1,6 @@
-# 830 Productions — Guest Photo Uploads
+# Guest Photo Uploads
 
-Guests scan a QR code, land on an 830-branded page, and upload photos straight into a Google Drive folder for that event. A gallery page shows everything they've shared. After the wedding, the Drive folder *is* the deliverable.
+Guests scan a QR code, land on a clean, branding-free page, and upload photos straight into a Google Drive folder for that event. A gallery page shows everything they've shared. After the wedding, the Drive folder *is* the deliverable.
 
 ```
 apps-script/Code.gs   → the backend (paste into script.google.com)
@@ -10,12 +10,13 @@ upload.html           → what guests see after scanning
 gallery.html          → everyone's photos for one event
 qr.html               → studio tool: printable 5×7 table card with the QR code
 site.js               → small helpers shared by every page
-styles.css, assets/   → 830 brand styles and logos (from the 830 Productions Design System)
+admin.html/.css/.js   → the admin: page colors, wording, wedding logos, custom text boxes
+styles.css, assets/   → light "nice whites" styles and the black reel mark
 ```
 
 ## 1. Set up Drive (5 min)
 
-1. In Google Drive, make a folder called **830 Wedding Uploads**.
+1. In Google Drive, make a folder called **Wedding Uploads**.
 2. Open it and copy the ID from the address bar — the part after `/folders/`.
 3. Inside it, make one folder per event, named with lowercase letters and dashes: `smith-wedding`.
 4. Optional: right-click the event folder → **Folder information / Details** → add a description like `Sarah & Mike · June 14, 2027`. That's the title guests see.
@@ -24,7 +25,7 @@ Guests can only upload to folders that already exist, so nobody can create rando
 
 ## 2. Deploy the backend (5 min)
 
-1. Go to **script.google.com** → **New project**. Name it *830 Guest Uploads*.
+1. Go to **script.google.com** → **New project**. Name it *Guest Uploads*.
 2. Delete the starter code, paste in everything from `apps-script/Code.gs`.
 3. Replace `PASTE_YOUR_PARENT_FOLDER_ID_HERE` with your folder ID.
 4. Pick `testSetup` in the function menu → **Run** → approve the permissions. The log should list your event folders.
@@ -34,6 +35,12 @@ Guests can only upload to folders that already exist, so nobody can create rando
 6. Copy the URL ending in `/exec`.
 
 > When you change Code.gs later: **Deploy → Manage deployments → Edit (pencil) → Version: New version**. That keeps the same URL so printed QR codes keep working.
+
+### Turn on the admin (2 min)
+
+1. The password is `productions` out of the box. To change it: **Project Settings** (gear) → **Script properties** → **Add property**, name `ADMIN_PASSWORD`.
+2. **Deploy → Manage deployments → Edit → Version: New version.** (Required whenever Code.gs changes.)
+3. Open `https://…/admin.html` and sign in.
 
 ## 3. Put the site on GitHub Pages (5 min)
 
@@ -66,3 +73,12 @@ Your links:
 - **Editing.** After choosing photos, guests get a pop-out editor: seven looks (As shot, Golden, Harbor, Film, Vivid, Mono, Noir), Light / Contrast / Warmth sliders, rotate, and "Use on all". Holding the photo shows it as shot. Edits are baked into the JPEG that lands in Drive. Tweak or add looks in the `LOOKS` list near the top of the script in `upload.html`.
 - **Failed uploads.** If a photo doesn't send (bad signal), the guest gets a **Try again** button that resends only the ones that failed.
 - **Testing.** Open the upload link on your phone, add 3–4 photos, check they land in Drive and show in the gallery. An open gallery picks up new photos by itself about once a minute.
+
+## The admin (`admin.html`)
+
+- **Overview** lists every page and every wedding.
+- **Pages** (Home, Upload, Gallery, Table card): three colors each (background, text, buttons) with one-click palettes, plus the wording on that page. Empty box = built-in wording.
+- **Weddings**: edit the names/date, upload a **logo** (replaces the header mark and prints on the table card), a personal intro line, optional custom colors, and any number of **custom text boxes** (welcome, hashtag, schedule…) placed above or below the content on the upload page, gallery or both. **New wedding** creates the Drive folder for you.
+- **Brand & footer**: the name beside the reel, the footer line, and how strong the black reel watermark is.
+- A live preview on the right shows unsaved changes. **Save changes** writes small JSON files into Drive (`_site-settings.json` in the parent folder, `_event.json` in each event folder). Guests see changes within about a minute.
+- **Tools & backup** downloads or restores everything as one file.
