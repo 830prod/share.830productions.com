@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FAF8F4">
-<title>Gallery</title>
+<title>Album</title>
 <link rel="icon" id="favicon" href="assets/reel.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,23 +71,19 @@
 
 <header class="site-header">
   <div class="bar">
-    <a class="brand" href="./" data-event-link="gallery.html"></a>
-    <nav class="site-nav" aria-label="Event">
-      <a id="navUpload" href="./">Add photos</a>
-      <a id="navGallery" href="#" aria-current="page">Gallery</a>
-    </nav>
+    <span class="brand"></span>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero" id="hero">
     <div>
-      <p class="eyebrow" data-text="eyebrow">Now showing</p>
-      <h1 class="title" id="eventTitle">The gallery</h1>
+      <p class="eyebrow" data-text="eyebrow">Your album</p>
+      <h1 class="title" id="eventTitle">Private album</h1>
       <p class="title-meta" id="eventMeta" hidden></p>
       <p class="lede" data-text="lede">Every photo your guests shared, in one place.</p>
       <div class="btn-row">
-        <a class="btn" id="uploadBtn" href="./" data-text="addBtn">Add your photos</a>
+        <a class="btn" id="dlBtn" href="#" target="_blank" rel="noopener" hidden data-text="downloadBtn">Download everything</a>
         <button class="btn outline" id="refresh" type="button">Refresh</button>
       </div>
     </div>
@@ -100,8 +96,7 @@
 
   <section class="empty" id="empty" hidden>
     <h2 class="title sm" id="emptyTitle">Lights down.</h2>
-    <p class="lede" id="emptyText">No photos yet. Be the first to add one.</p>
-    <a class="btn" id="emptyBtn" href="./">Add the first photo</a>
+    <p class="lede" id="emptyText">No photos yet.</p>
   </section>
   <div class="custom-blocks bottom" data-blocks="bottom"></div>
 </main>
@@ -134,13 +129,8 @@
   const src = (id, w) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
   const credit = p => p.by && p.by !== 'guest' ? `Shared by ${p.by.replace(/-/g, ' ')}` : '';
   const REFRESH_MS = 60000;
+  const PREVIEW = new URLSearchParams(location.search).has('preview');
   let photos = [], current = 0, shown = null, lastFocus = null;
-
-  if (event) {
-    const up = S.link('upload.html');
-    $('navUpload').href = $('uploadBtn').href = $('emptyBtn').href = up;
-    $('navGallery').href = S.link('gallery.html');
-  }
 
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     entries.forEach(e => {
@@ -151,12 +141,18 @@
 
   function load(quiet) {
     if (!event) return problem('This link is missing an event name.', true);
+    if (!S.key) {
+      if (!PREVIEW) return problem('This album is private. Open the link the studio sent you.', true);
+      S.ready.then(s => { if (s.event) S.showTitle(s.event.title, $('eventTitle'), $('eventMeta')); show([]); });
+      return;
+    }
     if (!quiet) $('refresh').disabled = true;
     S.api('list', event, true)
       .then(d => {
         if (!d.ok) return problem(d.error, true);
         S.showTitle(d.title, $('eventTitle'), $('eventMeta'));
         document.title = `${d.title} · Gallery`;
+        if (d.folderUrl) { $('dlBtn').href = d.folderUrl; $('dlBtn').hidden = false; }
         show(d.photos);
       })
       .catch(() => { if (!quiet) problem('The gallery didn’t load. Try refreshing in a moment.'); })
@@ -169,8 +165,7 @@
     $('countNum').textContent = '—';
     $('emptyTitle').textContent = 'This one didn’t load.';
     $('emptyText').textContent = text;
-    $('emptyBtn').hidden = true; $('empty').hidden = false;
-    $('uploadBtn').hidden = $('refresh').hidden = !!final && !event;
+    $('empty').hidden = false; $('refresh').hidden = !!final;
   }
 
   function show(list) {
@@ -181,8 +176,7 @@
     $('countLabel').textContent = list.length === 1 ? 'Photo' : 'Photos';
     $('emptyTitle').textContent = S.t('emptyTitle');
     $('emptyText').textContent = S.t('emptyText');
-    $('emptyBtn').hidden = false; $('empty').hidden = list.length > 0;
-    $('uploadBtn').hidden = list.length === 0; // the empty state carries the button instead
+    $('empty').hidden = list.length > 0;
 
     const grid = $('grid'); grid.innerHTML = '';
     list.forEach((p, i) => {

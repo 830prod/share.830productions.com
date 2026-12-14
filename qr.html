@@ -86,7 +86,6 @@
         <div class="links">
           <button id="copy" type="button">Copy link</button>
           <a id="openUpload" target="_blank" rel="noopener">Test upload</a>
-          <a id="openGallery" target="_blank" rel="noopener">Gallery</a>
         </div>
       </div>
       <div class="btn-row">
@@ -148,7 +147,7 @@
     const slug = slugify($('slug').value) || 'your-event';
     const url = pageUrl('upload.html', slug);
     $('link').textContent = url;
-    $('openUpload').href = url; $('openGallery').href = pageUrl('gallery.html', slug);
+    $('openUpload').href = url;
     $('cardTitle').textContent = $('names').value.trim() || 'Share your photos';
     $('cardDate').textContent = $('date').value.trim();
     qr.makeCode(url);

@@ -10,10 +10,11 @@ window.Site = (() => {
   // "Smith Wedding" → "smith-wedding". Event codes match Drive folder names.
   const slugify = s => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const event = slugify(new URLSearchParams(location.search).get('event'));
+  const key = new URLSearchParams(location.search).get('key') || '';
   const link = (page, slug) => `${page}?event=${encodeURIComponent(slug || event)}`;
 
   async function api(action, slug, fresh) {
-    const url = `${C.SCRIPT_URL}?action=${action}&event=${encodeURIComponent(slug || event)}` + (fresh ? `&t=${Date.now()}` : '');
+    const url = `${C.SCRIPT_URL}?action=${action}&event=${encodeURIComponent(slug || event)}` + (action === 'list' ? `&key=${encodeURIComponent(key)}` : '') + (fresh ? `&t=${Date.now()}` : '');
     const r = await fetch(url);
     return r.json();
   }
@@ -46,8 +47,8 @@ window.Site = (() => {
         { key: 'step1Text', label: 'Step 1 text', def: 'Point your phone camera at the card on your table. No app, no account.', long: true },
         { key: 'step2Title', label: 'Step 2 title', def: 'Choose and edit' },
         { key: 'step2Text', label: 'Step 2 text', def: 'Pick your photos and give them a look, or send them as shot. They upload while you get back to the party.', long: true },
-        { key: 'step3Title', label: 'Step 3 title', def: 'Now showing' },
-        { key: 'step3Text', label: 'Step 3 text', def: 'Everything lands in one gallery for the couple, alongside what everyone else caught.', long: true }
+        { key: 'step3Title', label: 'Step 3 title', def: 'Delivered' },
+        { key: 'step3Text', label: 'Step 3 text', def: 'Everything lands in one private album for the couple, alongside what everyone else caught.', long: true }
       ] },
     { key: 'upload', name: 'Upload', file: 'upload.html', needsEvent: true,
       about: 'What guests see after scanning the QR code: choose photos, edit, send.',
@@ -60,14 +61,14 @@ window.Site = (() => {
         { key: 'doneTitle', label: 'When finished: title', def: 'Wrapped. Thank you.' },
         { key: 'doneText', label: 'When finished: message', def: '', long: true, help: 'Optional. Use {count} for “3 photos”. Leave empty for the standard message.' }
       ] },
-    { key: 'gallery', name: 'Gallery', file: 'gallery.html', needsEvent: true,
-      about: 'Every photo guests shared for one wedding, in a grid with a full-screen viewer.',
+    { key: 'gallery', name: 'Couple’s album', file: 'album.html', needsEvent: true,
+      about: 'The private album for the couple, shared afterward by a secret link. Guests never see it.',
       fields: [
-        { key: 'eyebrow', label: 'Small label', def: 'Now showing' },
+        { key: 'eyebrow', label: 'Small label', def: 'Your album' },
         { key: 'lede', label: 'Intro', def: 'Every photo your guests shared, in one place.', long: true },
-        { key: 'addBtn', label: 'Add photos button', def: 'Add your photos' },
-        { key: 'emptyTitle', label: 'Empty gallery: title', def: 'Lights down.' },
-        { key: 'emptyText', label: 'Empty gallery: message', def: 'No photos yet. Be the first to add one.', long: true }
+        { key: 'downloadBtn', label: 'Download button', def: 'Download everything' },
+        { key: 'emptyTitle', label: 'Empty album: title', def: 'Lights down.' },
+        { key: 'emptyText', label: 'Empty album: message', def: 'No photos yet.', long: true }
       ] },
     { key: 'card', name: 'Table card', file: 'qr.html', needsEvent: false, tool: true,
       about: 'The printable 5 × 7 card with the QR code. Colors here are the card’s own.',
@@ -187,8 +188,7 @@ window.Site = (() => {
   function expiredView() {
     const d = document.createElement('div'); d.className = 'expired';
     d.innerHTML = '<p class="eyebrow">Shortcut expired</p><h1 class="title sm">Thank you for sharing.</h1><p class="lede">This Home Screen shortcut was just for the day. Scan the QR code on your table again to add more photos.</p>';
-    const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'See the gallery'; a.href = link('gallery.html');
-    d.append(a); document.body.append(d); document.body.style.overflow = 'hidden';
+    document.body.append(d); document.body.style.overflow = 'hidden';
   }
   function checkShortcut() {
     if (pageKey !== 'upload' || !event) return true;
@@ -264,7 +264,7 @@ window.Site = (() => {
   });
 
   return {
-    config: C, event, slugify, link, api, showTitle, PAGES, DEFAULT_THEME, DEFAULT_GLOBAL, onColor,
+    config: C, event, key, slugify, link, api, showTitle, PAGES, DEFAULT_THEME, DEFAULT_GLOBAL, onColor,
     ready, apply, themeFor, paintTheme,
     t: key => { const v = text(key); return v; },
     get settings() { return settings; }

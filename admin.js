@@ -165,7 +165,7 @@
       <div class="head"><div><h1>${esc(parts[0] || e.slug)}</h1><p class="sub">${esc(parts.slice(1).join(' · ')) || 'Wedding'} · <span style="font-family:var(--ui);font-size:14px;font-style:normal">${esc(e.slug)}</span></p></div>
         <div class="acts">
           <a class="btn-a ghost sm" target="_blank" rel="noopener" href="${abs('upload.html', e.slug)}">Upload page</a>
-          <a class="btn-a ghost sm" target="_blank" rel="noopener" href="${abs('gallery.html', e.slug)}">Gallery</a>
+          ${albumUrl(e.slug) ? `<a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(albumUrl(e.slug))}">Couple’s album</a>` : ''}
           <a class="btn-a ghost sm" target="_blank" rel="noopener" href="qr.html?event=${encodeURIComponent(e.slug)}&names=${encodeURIComponent(parts[0] || '')}&date=${encodeURIComponent(parts.slice(1).join(' · '))}">Table card</a>
         </div></div>
 
@@ -190,7 +190,7 @@
         <h2>Intro wording</h2><p class="sub2">A personal line under the headline. Leave empty to use the standard wording.</p>
         <div class="stack">
           <div><label class="lbl" for="e_up">Upload page</label><textarea class="ta" id="e_up" data-ev="uploadLede" rows="2" placeholder="${esc(PAGES[1].fields[1].def)}">${esc(s.uploadLede)}</textarea></div>
-          <div><label class="lbl" for="e_ga">Gallery</label><textarea class="ta" id="e_ga" data-ev="galleryLede" rows="2" placeholder="${esc(PAGES[2].fields[1].def)}">${esc(s.galleryLede)}</textarea></div>
+          <div><label class="lbl" for="e_ga">Couple’s album</label><textarea class="ta" id="e_ga" data-ev="galleryLede" rows="2" placeholder="${esc(PAGES[2].fields[1].def)}">${esc(s.galleryLede)}</textarea></div>
         </div>
       </section>
 
@@ -227,6 +227,7 @@
 
   // ---------- After the wedding ----------
   const fmtBytes = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.round(n / 1e3) + ' KB';
+  const albumUrl = slug => { const st = stats[slug]; return st && st.albumKey ? abs('album.html', slug) + '&key=' + st.albumKey : ''; };
   const statLine = slug => { const st = stats[slug]; return !st ? 'Checking Drive…' : st.error ? 'Couldn’t read the folder' : `${st.count} photo${st.count === 1 ? '' : 's'} · ${fmtBytes(st.bytes)}`; };
   async function loadStats(slug, force) {
     if (stats[slug] && !force) return;
@@ -249,6 +250,7 @@
         <div><b>${esc(e.title)}</b><small>${esc(statLine(e.slug))} · ${e.settings.closed ? 'Uploads closed' : 'Taking uploads'} · ${st.shared ? 'Shared by link' : 'Private'}</small></div>
         <div class="row" style="gap:6px">
           ${st.url ? `<a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}">View in Drive</a><a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}" data-act="dl-hint">Download</a>` : ''}
+          ${st.albumKey ? `<button class="btn-a ghost sm" data-act="copy-album" data-slug="${esc(e.slug)}" type="button">Copy album link</button>` : ''}
           <button class="btn-a ghost sm" data-nav="wedding" data-key="${esc(e.slug)}">Manage</button></div></div>`; }).join('') || '<p class="hint">No weddings yet.</p>'}</div></section>`;
   }
 
@@ -258,12 +260,23 @@
       <section class="card" data-scope="event:${esc(e.slug)}">
         <h2>After the wedding</h2><p class="sub2">${esc(statLine(e.slug))}${st && st.last ? ' · last photo ' + new Date(st.last).toLocaleDateString() : ''}</p>
         <div class="stack">
+          <div>
+            <span class="lbl">Couple’s album</span>
+            <p class="hint" style="margin:0 0 10px">Guests only upload; they never see the album. Send the couple this private link after the wedding. Anyone who has it can view and share it.</p>
+            ${!st ? '<span class="hint" style="margin:0">Loading…</span>' : albumUrl(e.slug) ? `
+              <div class="row"><span class="code" style="flex:1;min-width:200px">${esc(albumUrl(e.slug))}</span></div>
+              <div class="row" style="margin-top:10px"><button class="btn-a sm" data-act="copy-album" data-slug="${esc(e.slug)}" type="button">Copy link</button>
+                <a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(albumUrl(e.slug))}">Open album</a>
+                <button class="btn-a ghost sm" data-act="album-rotate" type="button">Make a new link</button>
+                <button class="btn-a danger sm" data-act="album-revoke" type="button">Turn off</button></div>`
+              : '<button class="btn-a sm" data-act="album-create" type="button">Create album link</button>'}
+          </div>
+          <hr class="sep">
           <div class="row">
-            ${st && st.url ? `<a class="btn-a sm" target="_blank" rel="noopener" href="${esc(st.url)}">View in Drive</a><a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}" data-act="dl-hint">Download everything</a>` : '<span class="hint" style="margin:0">Loading Drive details…</span>'}
-            <a class="btn-a ghost sm" target="_blank" rel="noopener" href="${abs('gallery.html', e.slug)}">Open gallery</a>
+            ${st && st.url ? `<a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}">View in Drive</a><a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}" data-act="dl-hint">Download everything</a>` : '<span class="hint" style="margin:0">Loading Drive details…</span>'}
           </div>
           <label class="switch"><input type="checkbox" data-ev="closed" ${e.settings.closed ? 'checked' : ''}><span class="tr"></span><b>Stop accepting uploads</b></label>
-          <p class="hint" style="margin-top:-6px">Guests who scan the code see a thank-you page and a link to the gallery. Save to apply.</p>
+          <p class="hint" style="margin-top:-6px">Guests who scan the code see a thank-you page instead. Save to apply.</p>
           <label class="switch"><input type="checkbox" data-act="share-toggle" ${st && st.shared ? 'checked' : ''} ${st && st.url ? '' : 'disabled'}><span class="tr"></span><b>Anyone with the Drive link can view the folder</b></label>
           <p class="hint" style="margin-top:-6px">Turn on, then send the couple the Drive link. This takes effect right away; it doesn’t need Save.</p>
           ${st && st.shared ? `<div class="row"><span class="code" style="flex:1">${esc(st.url)}</span><button class="btn-a ghost sm" data-act="copy-drive" type="button">Copy</button></div>` : ''}
@@ -324,6 +337,7 @@
     const p = PAGES.find(x => x.key === pv.page), q = new URLSearchParams();
     if ((p.needsEvent || pv.page === 'card') && pv.event) q.set('event', pv.event);
     if (pv.page === 'card' && pv.event) { const t = (ev(pv.event) || {}).title || ''; q.set('names', t.split(/\s*[·•|]\s*/)[0]); q.set('date', t.split(/\s*[·•|]\s*/).slice(1).join(' · ')); }
+    if (pv.page === 'gallery' && stats[pv.event] && stats[pv.event].albumKey) q.set('key', stats[pv.event].albumKey);
     q.set('preview', '1');
     return p.file + '?' + q.toString();
   }
@@ -405,7 +419,17 @@
     else if (act === 'dl-hint') toast('In Drive, open the folder menu (⋮ or right-click) → Download. Drive zips it for you.');
     else if (act === 'copy-drive') { navigator.clipboard.writeText(stats[view.key].url).then(() => toast('Link copied.')); }
     else if (act === 'delete-event') deleteEvent(view.key);
+    else if (act === 'copy-album') { const u = albumUrl(a.dataset.slug || view.key); navigator.clipboard.writeText(u).then(() => toast('Album link copied. Send it to the couple.')); }
+    else if (act === 'album-create') albumAction(view.key, {}, 'Album link created.');
+    else if (act === 'album-rotate') { if (confirm('Make a new link? The old one stops working right away, so send the couple the new one.')) albumAction(view.key, { rotate: true }, 'New link made. The old one no longer works.'); }
+    else if (act === 'album-revoke') { if (confirm('Turn the album off? Nobody, including the couple, can open it until you make a new link.')) albumAction(view.key, { revoke: true }, 'Album turned off.'); }
   });
+
+  async function albumAction(slug, extra, msg) {
+    try { const r = await post('album-key', Object.assign({ event: slug }, extra)); stats[slug] = Object.assign(stats[slug] || {}, { albumKey: r.key }); toast(msg); }
+    catch (err) { toast(err.message, true); }
+    const y = window.scrollY; renderPane(); window.scrollTo({ top: y });
+  }
 
   async function deleteEvent(slug) {
     const e = ev(slug); if (!e) return;

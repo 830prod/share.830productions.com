@@ -6,6 +6,8 @@
  *  - One parent Drive folder holds one subfolder per event (e.g. "smith-wedding").
  *  - Guests can only upload into a subfolder that already exists, so nobody can
  *    create random folders in your Drive. You create the folder; the link works.
+ *  - Guests only upload. The full album is private to the couple: album.html needs a secret
+ *    key (made in the admin) and the folder is never listed publicly.
  *  - The folder's Drive "description" becomes the title guests see
  *    (e.g. "Sarah & Mike · June 14, 2027"). Leave it blank to use the folder name.
  *
@@ -27,8 +29,7 @@
 // ---------- Settings ----------
 const PARENT_FOLDER_ID = '1HFA1YI4sL7vFCKQwdQ8VtNNaZCj9hnIW'; // from the Drive folder URL
 const MAX_BYTES = 15 * 1024 * 1024;   // largest single photo accepted (after browser compression)
-const GALLERY_PUBLIC = true;          // false = upload only, no public gallery
-const MAKE_FILES_VIEWABLE = true;     // needed for gallery thumbnails ("anyone with the link can view")
+const MAKE_FILES_VIEWABLE = true;     // needed for album thumbnails ("anyone with the link can view"; file IDs are unguessable)
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
 const LIST_CACHE_SECONDS = 45;
 
@@ -37,7 +38,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
     if (p.action === 'info') return json_(eventInfo_(p.event));
-    if (p.action === 'list') return json_(listPhotos_(p.event));
+    if (p.action === 'list') return json_(listPhotos_(p.event, p.key));
     if (p.action === 'settings') return json_(publicSettings_(p.event));
     return json_({ ok: true, service: 'guest uploads', admin: true });
   } catch (err) {
@@ -59,7 +60,7 @@ function doPost(e) {
 // ---------- Actions ----------
 function eventInfo_(slug) {
   const folder = eventFolder_(slug);
-  return { ok: true, event: slug, title: titleFor_(folder, slug), gallery: GALLERY_PUBLIC, closed: isClosed_(folder, slug) };
+  return { ok: true, event: slug, title: titleFor_(folder, slug), gallery: false, closed: isClosed_(folder, slug) };
 }
 
 function savePhoto_(body) {
@@ -88,13 +89,14 @@ function savePhoto_(body) {
   return { ok: true, id: file.getId(), name: fileName };
 }
 
-function listPhotos_(slug) {
-  if (!GALLERY_PUBLIC) throw new Error('This gallery is private.');
+function listPhotos_(slug, key) {
+  const folder = eventFolder_(slug);
+  const real = (readJson_(folder, ALBUM_FILE) || {}).key;
+  if (!real || String(key || '') !== real) throw new Error('This album link is not valid.');
   const cache = CacheService.getScriptCache();
   const hit = cache.get('list_' + slug);
   if (hit) return JSON.parse(hit);
 
-  const folder = eventFolder_(slug);
   const photos = [];
   const files = folder.getFiles();
   while (files.hasNext()) {
@@ -108,7 +110,9 @@ function listPhotos_(slug) {
     });
   }
   photos.sort(function (a, b) { return b.at - a.at; });
-  const out = { ok: true, event: slug, title: titleFor_(folder, slug), count: photos.length, photos: photos };
+  let folderUrl = '';
+  try { if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) folderUrl = folder.getUrl(); } catch (err) {}
+  const out = { ok: true, event: slug, title: titleFor_(folder, slug), count: photos.length, photos: photos, folderUrl: folderUrl };
   const str = JSON.stringify(out);
   if (str.length < 95000) cache.put('list_' + slug, str, LIST_CACHE_SECONDS); // cache limit is 100 KB
   return out;
@@ -117,6 +121,7 @@ function listPhotos_(slug) {
 // ---------- Settings (colors, wording, logos, custom text boxes) ----------
 const SETTINGS_FILE = '_site-settings.json';
 const EVENT_FILE = '_event.json';
+const ALBUM_FILE = '_album.json';   // { key } — the couple's secret album link; never sent to the public settings
 const DEFAULT_ADMIN_PASSWORD = 'productions';
 const PAGE_KEYS = ['home', 'upload', 'gallery', 'card'];
 
@@ -181,7 +186,18 @@ function admin_(b) {
         if (x.getMimeType().indexOf('image/') !== 0) continue;
         count++; bytes += x.getSize(); last = Math.max(last, x.getDateCreated().getTime());
       }
-      return { ok: true, event: b.event, id: f.getId(), url: f.getUrl(), count: count, bytes: bytes, last: last, shared: f.getSharingAccess() !== DriveApp.Access.PRIVATE };
+      return { ok: true, event: b.event, albumKey: (readJson_(f, ALBUM_FILE) || {}).key || '', id: f.getId(), url: f.getUrl(), count: count, bytes: bytes, last: last, shared: f.getSharingAccess() !== DriveApp.Access.PRIVATE };
+    }
+    case 'album-key': {
+      // Make (or replace) the couple's secret album link. Replacing it kills the old link.
+      const f = eventFolder_(b.event);
+      const cur = (readJson_(f, ALBUM_FILE) || {}).key || '';
+      if (b.revoke) { writeJson_(f, ALBUM_FILE, {}); CacheService.getScriptCache().remove('list_' + b.event); return { ok: true, key: '' }; }
+      let key = cur;
+      if (!key || b.rotate) key = newKey_();
+      writeJson_(f, ALBUM_FILE, { key: key });
+      CacheService.getScriptCache().remove('list_' + b.event);
+      return { ok: true, key: key };
     }
     case 'share-event': {
       const f = eventFolder_(b.event);
@@ -263,6 +279,10 @@ function cleanEvent_(e) {
     galleryLede: str_(e.galleryLede, 400),
     blocks: blocks
   };
+}
+
+function newKey_() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
 }
 
 function isClosed_(folder, slug) {

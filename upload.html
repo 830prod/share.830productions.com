@@ -161,7 +161,6 @@
     <a class="brand" href="./" data-event-link="upload.html"></a>
     <nav class="site-nav" aria-label="Event">
       <a id="navUpload" href="#" aria-current="page">Add photos</a>
-      <a id="navGallery" href="#" hidden>Gallery</a>
     </nav>
   </div>
 </header>
@@ -208,7 +207,6 @@
       <p id="afterText">Your photos are in.</p>
       <div class="btn-row stack">
         <button class="btn" id="retry" type="button" hidden>Try again</button>
-        <a class="btn" id="afterGallery" href="#" hidden>See everyone’s photos</a>
         <button class="btn" id="more" type="button">Add more</button>
       </div>
     </div>
@@ -290,7 +288,6 @@
   }
   if (!event) { missing(); return; }
 
-  let hasGallery = false;
   $('navUpload').href = S.link('upload.html');
   S.api('info')
     .then(d => {
@@ -298,16 +295,11 @@
       if (d.closed) {
         missing(); $('missEyebrow').textContent = 'Uploads closed'; $('missTitle').textContent = 'Thank you for sharing.';
         $('missingText').textContent = 'This collection is complete and no longer taking photos.';
-        if (d.gallery) { $('missBtn').textContent = 'See the gallery'; $('missBtn').href = S.link('gallery.html'); } else $('missBtn').hidden = true;
+        $('missBtn').hidden = true;
         return;
       }
       S.showTitle(d.title, $('eventTitle'), $('eventMeta'));
       document.title = `${d.title} · Share your photos`;
-      if (d.gallery) {
-        hasGallery = true;
-        $('navGallery').href = $('afterGallery').href = S.link('gallery.html');
-        $('navGallery').hidden = false;
-      }
     })
     .catch(() => {}); // keep the page usable even if the title lookup is slow
 
@@ -711,12 +703,9 @@
       $('afterTitle').textContent = 'That didn’t go through.';
       $('afterText').textContent = 'Check your signal, then try again. Your photos are still here.';
     }
-    // One primary action: fix what failed, else see the gallery, else add more.
-    const showGallery = hasGallery && sent > 0;
+    // One primary action: fix what failed, else add more.
     $('retry').hidden = !failed;
-    $('afterGallery').hidden = !showGallery;
-    $('afterGallery').classList.toggle('outline', failed > 0);
-    $('more').classList.toggle('outline', failed > 0 || showGallery);
+    $('more').classList.toggle('outline', failed > 0);
 
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
     flow.dataset.state = 'done';

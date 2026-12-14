@@ -1,13 +1,13 @@
 # Guest Photo Uploads
 
-Guests scan a QR code, land on a clean, branding-free page, and upload photos straight into a Google Drive folder for that event. A gallery page shows everything they've shared. After the wedding, the Drive folder *is* the deliverable.
+Guests scan a QR code, land on a clean, branding-free page, and upload photos straight into a Google Drive folder for that event. Afterward you send the couple a private album link; guests never see the album. After the wedding, the Drive folder *is* the deliverable.
 
 ```
 apps-script/Code.gs   → the backend (paste into script.google.com)
 config.js             → put your Apps Script URL here
 index.html            → home page: explains the idea, lets a guest type an event code
 upload.html           → what guests see after scanning
-gallery.html          → everyone's photos for one event
+album.html            → the couple's private album (needs a secret link made in the admin)
 qr.html               → studio tool: printable 5×7 table card with the QR code
 site.js               → small helpers shared by every page
 admin.html/.css/.js   → the admin: page colors, wording, wedding logos, custom text boxes
@@ -55,7 +55,7 @@ Guests can only upload to folders that already exist, so nobody can create rando
 Your links:
 - Home: `https://…/` — and `https://…/?event=smith-wedding` forwards straight to that event's upload page
 - Upload: `https://…/upload.html?event=smith-wedding`
-- Gallery: `https://…/gallery.html?event=smith-wedding`
+- Couple's album: made in the admin (Weddings → pick one → After the wedding → Create album link)
 - QR card: `https://…/qr.html?event=smith-wedding&names=Sarah%20%26%20Mike&date=June%2014%2C%202027`
 
 ## 4. Each new wedding
@@ -68,11 +68,11 @@ Your links:
 
 - **Compression.** Photos are resized in the browser to 3000px on the long side at 88% JPEG — fast on wedding Wi-Fi, still print-quality. Change `MAX_EDGE` / `JPEG_QUALITY` in `config.js`. Location data (EXIF) is stripped, which is a nice privacy bonus.
 - **iPhones.** Safari converts HEIC to JPEG automatically. Browsers that can't read a file send the original instead.
-- **Gallery privacy.** Anyone with the gallery link can view it, and uploaded files are set to "anyone with the link can view" so thumbnails load. For an upload-only event, set `GALLERY_PUBLIC = false` in Code.gs. If your Google Workspace blocks link sharing, uploads still work but thumbnails won't — turn on link sharing for that folder in the Admin console.
+- **Album privacy.** The album is only reachable with the secret key in its link (stored in `_album.json` in the event folder, never in the public settings). "Make a new link" kills the old one; "Turn off" closes it. Uploaded files are set to "anyone with the link can view" so thumbnails load, but their IDs are unguessable and nothing lists them publicly. If your Google Workspace blocks link sharing, uploads still work but thumbnails won't.
 - **Limits.** Apps Script handles roughly 20–30 simultaneous guests fine and a few thousand uploads per day on a Workspace account. 700 photos across a wedding is well within that.
 - **Editing.** After choosing photos, guests get a pop-out editor: seven looks (As shot, Golden, Harbor, Film, Vivid, Mono, Noir), Light / Contrast / Warmth sliders, rotate, and "Use on all". Holding the photo shows it as shot. Edits are baked into the JPEG that lands in Drive. Tweak or add looks in the `LOOKS` list near the top of the script in `upload.html`.
 - **Failed uploads.** If a photo doesn't send (bad signal), the guest gets a **Try again** button that resends only the ones that failed.
-- **Testing.** Open the upload link on your phone, add 3–4 photos, check they land in Drive and show in the gallery. An open gallery picks up new photos by itself about once a minute.
+- **Testing.** Open the upload link on your phone, add 3–4 photos, check they land in Drive, then create the album link in the admin and confirm they show there. An open album picks up new photos by itself about once a minute.
 
 ## The admin (`admin.html`)
 
