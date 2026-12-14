@@ -20,7 +20,7 @@
     { label: 'Schedule', title: 'Today', body: '4:00 Ceremony\n5:00 Cocktail hour\n6:30 Dinner\n8:00 First dance' },
     { label: 'Thank you', title: 'Thank you', body: 'Your photos mean the world to us.' }
   ];
-  const EMPTY_EVENT = () => ({ logo: '', logoHeight: 44, customTheme: false, theme: {}, uploadLede: '', galleryLede: '', blocks: [] });
+  const EMPTY_EVENT = () => ({ closed: false, logo: '', logoHeight: 44, customTheme: false, theme: {}, uploadLede: '', galleryLede: '', blocks: [] });
 
   let pw = sessionStorage.getItem('admin-pw') || '';
   let data = null;                 // { global, pages, events: [{ slug, title, settings }] }
@@ -29,6 +29,7 @@
   let pv = { page: 'home', event: '' };
   let filter = '';
   let pvTimer = null;
+  const stats = {};              // slug → Drive details (photo count, size, link, shared)
 
   // ---------- Backend ----------
   async function post(action, extra) {
@@ -95,6 +96,7 @@
       <h3>Weddings</h3>
       ${data.events.length > 7 ? `<div class="find"><input class="in" id="evFilter" placeholder="Find a wedding" value="${esc(filter)}"></div>` : ''}
       ${events.map(e => `<button class="nav-item" data-nav="wedding" data-key="${esc(e.slug)}"${cur('wedding', e.slug)}><span class="t">${esc(e.title.split(/\s*[·•|]\s*/)[0] || e.slug)}</span>${evDirty(e) ? '<span class="dot"></span>' : ''}</button>`).join('') || '<p class="hint" style="margin:6px 10px">No weddings yet.</p>'}
+      <button class="nav-item" data-nav="post"${cur('post')}><span class="t">After the wedding</span></button>
       <button class="nav-item" data-nav="new" style="color:var(--a-ink);margin-top:4px"${cur('new')}><span class="t">+ New wedding</span></button>
       <h3>Site</h3>
       <button class="nav-item" data-nav="site"${cur('site')}><span class="t">Brand &amp; footer</span>${globalDirty() ? '<span class="dot"></span>' : ''}</button>
@@ -106,7 +108,7 @@
   // ---------- Panes ----------
   function renderPane() {
     const el = $('#pane');
-    const fn = { overview, page: pagePane, wedding: weddingPane, new: newPane, site: sitePane, tools: toolsPane }[view.type];
+    const fn = { overview, page: pagePane, wedding: weddingPane, post: postPane, new: newPane, site: sitePane, tools: toolsPane }[view.type];
     el.innerHTML = `<div class="pane-inner">${fn()}</div>`;
     el.scrollTop = 0; window.scrollTo({ top: 0 });
   }
@@ -157,6 +159,7 @@
 
   function weddingPane() {
     const e = ev(view.key); if (!e) return '<p class="hint">That wedding is gone.</p>';
+    setTimeout(() => loadStats(e.slug), 0);
     const s = e.settings, t = evTheme(e), parts = e.title.split(/\s*[·•|]\s*/);
     return `
       <div class="head"><div><h1>${esc(parts[0] || e.slug)}</h1><p class="sub">${esc(parts.slice(1).join(' · ')) || 'Wedding'} · <span style="font-family:var(--ui);font-size:14px;font-style:normal">${esc(e.slug)}</span></p></div>
@@ -172,7 +175,7 @@
       </section>
 
       <section class="card">
-        <h2>Logo</h2><p class="sub2">Replaces the small reel in the header on this wedding’s pages and sits at the foot of the table card.</p>
+        <h2>Logo</h2><p class="sub2">Takes the reel’s place on this wedding’s pages: the header, the faint corner mark, the footer and the sending screen. It also prints on the table card and becomes the Home Screen icon.</p>
         <div class="logo-box">
           <label class="drop" id="drop">${s.logo ? `<img src="${s.logo}" alt="Logo preview">` : '<span>Drop a logo here<br>or click to choose</span>'}<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
           <div class="stack">
@@ -205,7 +208,8 @@
         <div class="stack" id="blocks">${s.blocks.map((b, i) => blockHtml(b, i, s.blocks.length)).join('')}</div>
         <div class="row" style="margin-top:${s.blocks.length ? 16 : 0}px"><button class="btn-a sm" data-act="block-add" type="button">Add text box</button>
           <span class="hint" style="margin:0">or start from</span><span class="quick">${QUICK_BLOCKS.map((q, i) => `<button class="chip-btn" type="button" data-act="block-quick" data-i="${i}">${q.label}</button>`).join('')}</span></div>
-      </section>`;
+      </section>
+      ${afterCard(e)}`;
   }
   function blockHtml(b, i, n) {
     return `<div class="block" data-i="${i}">
@@ -219,6 +223,57 @@
         <div><label class="lbl">Show on</label><select class="sel" data-block="page"><option value="upload"${b.page === 'upload' ? ' selected' : ''}>Upload page</option><option value="gallery"${b.page === 'gallery' ? ' selected' : ''}>Gallery</option><option value="both"${b.page === 'both' ? ' selected' : ''}>Both</option></select></div>
         <div><label class="lbl">Position</label><select class="sel" data-block="pos"><option value="top"${b.pos !== 'bottom' ? ' selected' : ''}>Above the content</option><option value="bottom"${b.pos === 'bottom' ? ' selected' : ''}>Below the content</option></select></div>
       </div></div>`;
+  }
+
+  // ---------- After the wedding ----------
+  const fmtBytes = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.round(n / 1e3) + ' KB';
+  const statLine = slug => { const st = stats[slug]; return !st ? 'Checking Drive…' : st.error ? 'Couldn’t read the folder' : `${st.count} photo${st.count === 1 ? '' : 's'} · ${fmtBytes(st.bytes)}`; };
+  async function loadStats(slug, force) {
+    if (stats[slug] && !force) return;
+    delete stats[slug];
+    try { stats[slug] = await post('event-stats', { event: slug }); } catch (err) { stats[slug] = { error: err.message }; }
+    if ((view.type === 'post') || (view.type === 'wedding' && view.key === slug)) { const y = window.scrollY; renderPane(); window.scrollTo({ top: y }); }
+  }
+  async function loadAllStats() {
+    const q = data.events.filter(e => !stats[e.slug]); let i = 0;
+    await Promise.all([0, 1].map(async () => { while (i < q.length) await loadStats(q[i++].slug); }));
+  }
+  const statusChips = e => { const st = stats[e.slug] || {}; return `<small>${e.settings.closed ? 'Uploads closed' : 'Taking uploads'} · ${st.shared ? 'Shared by link' : 'Private'}</small>`; };
+
+  function postPane() {
+    setTimeout(loadAllStats, 0);
+    return `
+      <div class="head"><div><h1>After the wedding</h1><p class="sub">Close uploads, hand the folder to the couple, download everything, or clear a wedding out.</p></div></div>
+      <section class="card"><div class="list">${data.events.map(e => { const st = stats[e.slug] || {}; return `<div class="li" style="grid-template-columns:44px minmax(0,1fr) auto">
+        <div class="lg">${e.settings.logo ? `<img src="${e.settings.logo}" alt="">` : '<img class="reel" src="assets/reel.png" alt="">'}</div>
+        <div><b>${esc(e.title)}</b><small>${esc(statLine(e.slug))} · ${e.settings.closed ? 'Uploads closed' : 'Taking uploads'} · ${st.shared ? 'Shared by link' : 'Private'}</small></div>
+        <div class="row" style="gap:6px">
+          ${st.url ? `<a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}">View in Drive</a><a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}" data-act="dl-hint">Download</a>` : ''}
+          <button class="btn-a ghost sm" data-nav="wedding" data-key="${esc(e.slug)}">Manage</button></div></div>`; }).join('') || '<p class="hint">No weddings yet.</p>'}</div></section>`;
+  }
+
+  function afterCard(e) {
+    const st = stats[e.slug];
+    return `
+      <section class="card" data-scope="event:${esc(e.slug)}">
+        <h2>After the wedding</h2><p class="sub2">${esc(statLine(e.slug))}${st && st.last ? ' · last photo ' + new Date(st.last).toLocaleDateString() : ''}</p>
+        <div class="stack">
+          <div class="row">
+            ${st && st.url ? `<a class="btn-a sm" target="_blank" rel="noopener" href="${esc(st.url)}">View in Drive</a><a class="btn-a ghost sm" target="_blank" rel="noopener" href="${esc(st.url)}" data-act="dl-hint">Download everything</a>` : '<span class="hint" style="margin:0">Loading Drive details…</span>'}
+            <a class="btn-a ghost sm" target="_blank" rel="noopener" href="${abs('gallery.html', e.slug)}">Open gallery</a>
+          </div>
+          <label class="switch"><input type="checkbox" data-ev="closed" ${e.settings.closed ? 'checked' : ''}><span class="tr"></span><b>Stop accepting uploads</b></label>
+          <p class="hint" style="margin-top:-6px">Guests who scan the code see a thank-you page and a link to the gallery. Save to apply.</p>
+          <label class="switch"><input type="checkbox" data-act="share-toggle" ${st && st.shared ? 'checked' : ''} ${st && st.url ? '' : 'disabled'}><span class="tr"></span><b>Anyone with the Drive link can view the folder</b></label>
+          <p class="hint" style="margin-top:-6px">Turn on, then send the couple the Drive link. This takes effect right away; it doesn’t need Save.</p>
+          ${st && st.shared ? `<div class="row"><span class="code" style="flex:1">${esc(st.url)}</span><button class="btn-a ghost sm" data-act="copy-drive" type="button">Copy</button></div>` : ''}
+        </div>
+      </section>
+      <section class="card">
+        <h2 style="color:var(--a-warn)">Delete this wedding</h2>
+        <p class="sub2">Moves the Drive folder and every photo in it to the Drive trash and removes the wedding from the site. Drive keeps trashed items for 30 days. Guest links stop working immediately.</p>
+        <button class="btn-a danger sm" data-act="delete-event" type="button">Delete wedding…</button>
+      </section>`;
   }
 
   function newPane() {
@@ -347,7 +402,23 @@
     else if (act === 'logo-remove') { ev(view.key).settings.logo = ''; renderPane(); touch(); }
     else if (act.startsWith('block-')) blockAction(act, a);
     else if (act === 'export') exportBackup();
+    else if (act === 'dl-hint') toast('In Drive, open the folder menu (⋮ or right-click) → Download. Drive zips it for you.');
+    else if (act === 'copy-drive') { navigator.clipboard.writeText(stats[view.key].url).then(() => toast('Link copied.')); }
+    else if (act === 'delete-event') deleteEvent(view.key);
   });
+
+  async function deleteEvent(slug) {
+    const e = ev(slug); if (!e) return;
+    const typed = prompt(`This moves “${e.title}” and all its photos to the Drive trash, and removes it from the site.\n\nType ${slug} to confirm.`);
+    if (typed === null) return;
+    if (typed.trim() !== slug) return toast('That didn’t match, so nothing was deleted.', true);
+    try {
+      await post('delete-event', { event: slug });
+      data.events = data.events.filter(x => x.slug !== slug); delete snap[slug]; delete stats[slug];
+      if (pv.event === slug) pv.event = data.events[0] ? data.events[0].slug : '';
+      toast('Moved to the Drive trash.'); go('post');
+    } catch (err) { toast(err.message, true); }
+  }
 
   function blockAction(act, a) {
     const s = ev(view.key).settings, box = a.closest('.block'), i = box ? +box.dataset.i : -1;
@@ -383,6 +454,7 @@
       if (k === 'title') { e2.title = t.value; return refreshStatus(); }
       if (k === 'customTheme') { e2.settings.customTheme = t.checked; $('#evColors').hidden = !t.checked; if (t.checked && !hexOk(e2.settings.theme.bg)) Object.assign(e2.settings.theme, evTheme(e2)); return touch(); }
       if (k === 'logoHeight') { e2.settings.logoHeight = +t.value; $('#lhOut').textContent = t.value + 'px'; return refreshStatus(); }
+      if (t.type === 'checkbox') { e2.settings[k] = t.checked; return touch(); }
       e2.settings[k] = t.value; return refreshStatus();
     }
     if (t.dataset.block) {
@@ -390,7 +462,13 @@
     }
     if (t.id === 'evFilter') { filter = t.value; const pos = t.selectionStart; renderSide(); const f = $('#evFilter'); f.focus(); f.setSelectionRange(pos, pos); }
   });
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
+    if (e.target.dataset.act === 'share-toggle') {
+      const slug = view.key, on = e.target.checked;
+      try { const r = await post('share-event', { event: slug, on }); stats[slug].shared = r.shared; toast(r.shared ? 'Anyone with the link can view the folder.' : 'The folder is private again.'); }
+      catch (err) { toast(err.message, true); e.target.checked = !on; }
+      const y = window.scrollY; renderPane(); window.scrollTo({ top: y }); return;
+    }
     if (e.target.id === 'logoFile' && e.target.files[0]) return takeLogo(e.target.files[0]);
     if (e.target.id === 'pvEvent') { pv.event = e.target.value; loadPreview(); }
     if (e.target.id === 'importFile' && e.target.files[0]) return importBackup(e.target.files[0]);

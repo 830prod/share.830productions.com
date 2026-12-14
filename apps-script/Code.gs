@@ -59,11 +59,12 @@ function doPost(e) {
 // ---------- Actions ----------
 function eventInfo_(slug) {
   const folder = eventFolder_(slug);
-  return { ok: true, event: slug, title: titleFor_(folder, slug), gallery: GALLERY_PUBLIC };
+  return { ok: true, event: slug, title: titleFor_(folder, slug), gallery: GALLERY_PUBLIC, closed: isClosed_(folder, slug) };
 }
 
 function savePhoto_(body) {
   const folder = eventFolder_(body.event);
+  if (isClosed_(folder, body.event)) throw new Error('Uploads for this event are closed.');
   const type = String(body.mimeType || '').toLowerCase();
   if (ALLOWED_TYPES.indexOf(type) === -1) throw new Error('Only photos can be uploaded.');
   if (!body.data) throw new Error('No photo data received.');
@@ -168,6 +169,32 @@ function admin_(b) {
       writeJson_(folder, EVENT_FILE, cleanEvent_(b.settings));
       if (typeof b.title === 'string' && b.title.trim()) folder.setDescription(b.title.trim().slice(0, 200));
       CacheService.getScriptCache().remove('list_' + b.event);
+      CacheService.getScriptCache().remove('closed_' + b.event);
+      return { ok: true };
+    }
+    case 'event-stats': {
+      const f = eventFolder_(b.event);
+      let count = 0, bytes = 0, last = 0;
+      const files = f.getFiles();
+      while (files.hasNext()) {
+        const x = files.next();
+        if (x.getMimeType().indexOf('image/') !== 0) continue;
+        count++; bytes += x.getSize(); last = Math.max(last, x.getDateCreated().getTime());
+      }
+      return { ok: true, event: b.event, id: f.getId(), url: f.getUrl(), count: count, bytes: bytes, last: last, shared: f.getSharingAccess() !== DriveApp.Access.PRIVATE };
+    }
+    case 'share-event': {
+      const f = eventFolder_(b.event);
+      if (b.on) f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      else f.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+      return { ok: true, shared: !!b.on, url: f.getUrl() };
+    }
+    case 'delete-event': {
+      // Moves the folder (and every photo in it) to the Drive trash. Drive keeps it 30 days.
+      const f = eventFolder_(b.event);
+      f.setTrashed(true);
+      const c = CacheService.getScriptCache();
+      c.remove('list_' + b.event); c.remove('closed_' + b.event);
       return { ok: true };
     }
     case 'create-event': {
@@ -231,10 +258,20 @@ function cleanEvent_(e) {
     logoHeight: Math.max(24, Math.min(120, Number(e.logoHeight) || 44)),
     customTheme: !!e.customTheme,
     theme: theme_(e.theme),
+    closed: !!e.closed,
     uploadLede: str_(e.uploadLede, 400),
     galleryLede: str_(e.galleryLede, 400),
     blocks: blocks
   };
+}
+
+function isClosed_(folder, slug) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('closed_' + slug);
+  if (hit !== null) return hit === '1';
+  const closed = !!(readJson_(folder, EVENT_FILE) || {}).closed;
+  cache.put('closed_' + slug, closed ? '1' : '0', 60);
+  return closed;
 }
 
 function readJson_(folder, name) {

@@ -13,7 +13,7 @@
     if (e) location.replace('upload.html?event=' + encodeURIComponent(e));
   })();
 </script>
-<link rel="icon" href="assets/reel.png">
+<link rel="icon" id="favicon" href="assets/reel.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
@@ -42,7 +42,7 @@
 </style>
 </head>
 <body>
-<img class="reel-watermark" src="assets/reel.png" alt="">
+<img class="reel-watermark" data-reel src="assets/reel.png" alt="">
 
 <header class="site-header">
   <div class="bar">
@@ -86,7 +86,7 @@
 </main>
 
 <footer class="site-footer">
-  <img class="foot-reel" src="assets/reel.png" alt="">
+  <img class="foot-reel" data-reel src="assets/reel.png" alt="">
   <span class="tagline"></span>
 </footer>
 

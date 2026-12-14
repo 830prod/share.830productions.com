@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FAF8F4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Share your photos</title>
-<link rel="icon" href="assets/reel.png">
+<link rel="icon" id="favicon" href="assets/reel.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
@@ -151,7 +154,7 @@
 </style>
 </head>
 <body>
-<img class="reel-watermark" src="assets/reel.png" alt="">
+<img class="reel-watermark" data-reel src="assets/reel.png" alt="">
 
 <header class="site-header">
   <div class="bar">
@@ -190,7 +193,7 @@
 
     <div class="step sending">
       <div class="progress" aria-live="polite">
-        <img src="assets/reel.png" alt="">
+        <img data-reel src="assets/reel.png" alt="">
         <div>
           <p class="count" id="statusText">Getting ready</p>
           <p class="note" data-text="sendingNote">Keep this page open until we’re wrapped.</p>
@@ -214,10 +217,10 @@
   </section>
 
   <section class="missing" id="missing" hidden>
-    <p class="eyebrow">Link not found</p>
-    <h1 class="title sm">This one didn’t load.</h1>
+    <p class="eyebrow" id="missEyebrow">Link not found</p>
+    <h1 class="title sm" id="missTitle">This one didn’t load.</h1>
     <p class="lede" id="missingText">Check the QR code or link you were given, or ask the couple for a fresh one.</p>
-    <a class="btn" href="./">Enter an event code</a>
+    <a class="btn" id="missBtn" href="./">Enter an event code</a>
   </section>
   <div class="custom-blocks bottom" data-blocks="bottom"></div>
 </main>
@@ -269,7 +272,7 @@
 </dialog>
 
 <footer class="site-footer">
-  <img class="foot-reel" src="assets/reel.png" alt="">
+  <img class="foot-reel" data-reel src="assets/reel.png" alt="">
   <span class="tagline"></span>
 </footer>
 
@@ -292,6 +295,12 @@
   S.api('info')
     .then(d => {
       if (!d.ok) return missing(d.error);
+      if (d.closed) {
+        missing(); $('missEyebrow').textContent = 'Uploads closed'; $('missTitle').textContent = 'Thank you for sharing.';
+        $('missingText').textContent = 'This collection is complete and no longer taking photos.';
+        if (d.gallery) { $('missBtn').textContent = 'See the gallery'; $('missBtn').href = S.link('gallery.html'); } else $('missBtn').hidden = true;
+        return;
+      }
       S.showTitle(d.title, $('eventTitle'), $('eventMeta'));
       document.title = `${d.title} · Share your photos`;
       if (d.gallery) {

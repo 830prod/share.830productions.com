@@ -136,6 +136,12 @@ window.Site = (() => {
       }
       if (event && b.dataset.eventLink) b.href = link(b.dataset.eventLink);
     });
+    // The wedding's logo takes the reel's place everywhere the reel appears.
+    document.querySelectorAll('[data-reel]').forEach(i => {
+      const want = ev.logo || 'assets/reel.png';
+      if (i.getAttribute('src') !== want) i.src = want;
+      i.classList.toggle('is-logo', !!ev.logo);
+    });
   }
 
   function renderBlocks(s) {
@@ -173,6 +179,58 @@ window.Site = (() => {
     renderBlocks(s);
   }
 
+  // ---------- Home Screen shortcut (iPhone / iPad), good for two days ----------
+  const SHORTCUT_MS = 2 * 864e5;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = !!navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+
+  function expiredView() {
+    const d = document.createElement('div'); d.className = 'expired';
+    d.innerHTML = '<p class="eyebrow">Shortcut expired</p><h1 class="title sm">Thank you for sharing.</h1><p class="lede">This Home Screen shortcut was just for the day. Scan the QR code on your table again to add more photos.</p>';
+    const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'See the gallery'; a.href = link('gallery.html');
+    d.append(a); document.body.append(d); document.body.style.overflow = 'hidden';
+  }
+  function checkShortcut() {
+    if (pageKey !== 'upload' || !event) return true;
+    const p = new URLSearchParams(location.search), exp = +p.get('exp') || 0;
+    if (exp && Date.now() > exp) { if (document.body) expiredView(); else document.addEventListener('DOMContentLoaded', expiredView, { once: true }); return false; }
+    // Stamp the address so a Home Screen shortcut made from this page carries its own two-day expiry.
+    if (!exp && isIOS && !standalone) { p.set('exp', Date.now() + SHORTCUT_MS); history.replaceState(null, '', location.pathname + '?' + p.toString()); }
+    return true;
+  }
+  function shortcutIcon(s) {
+    const ev = s.event || {}, t = themeFor(s, pageKey);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 180;
+      const x = c.getContext('2d'); x.fillStyle = t.bg; x.fillRect(0, 0, 180, 180);
+      const k = Math.min(120 / img.width, 120 / img.height), w = img.width * k, h = img.height * k;
+      if (!ev.logo) x.globalAlpha = .85;
+      x.drawImage(img, (180 - w) / 2, (180 - h) / 2, w, h);
+      const url = c.toDataURL('image/png');
+      let l = document.querySelector('link[rel="apple-touch-icon"]');
+      if (!l) { l = document.createElement('link'); l.rel = 'apple-touch-icon'; document.head.append(l); }
+      l.href = url;
+      const fav = document.getElementById('favicon'); if (fav) fav.href = url;
+    };
+    img.src = ev.logo || 'assets/reel.png';
+  }
+  function shortcutPrompt(s) {
+    if (pageKey !== 'upload' || !event) return;
+    const ev = s.event || {};
+    let m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'apple-mobile-web-app-title'; document.head.append(m); }
+    m.content = (ev.title || 'Photos').split(/\s*[·•|]\s*/)[0].slice(0, 24);
+    shortcutIcon(s);
+    const key = 'a2hs-' + event;
+    let dismissed = false; try { dismissed = !!localStorage.getItem(key); } catch (e) {}
+    if (!isIOS || standalone || dismissed || document.querySelector('.a2hs')) return;
+    const box = document.createElement('div'); box.className = 'a2hs'; box.setAttribute('role', 'note');
+    box.innerHTML = '<b>Keep this handy today</b><button type="button" aria-label="Dismiss">×</button><p>Tap <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> then <i>Add to Home Screen</i>. The shortcut expires in 2 days.</p>';
+    box.querySelector('button').onclick = () => { box.remove(); try { localStorage.setItem(key, '1'); } catch (e) {} };
+    document.body.append(box);
+  }
+
   function apply(s) { settings = s || settings; if (document.body) paintAll(settings); else document.addEventListener('DOMContentLoaded', () => paintAll(settings), { once: true }); }
 
   // Colors from cache before first paint
@@ -180,6 +238,7 @@ window.Site = (() => {
 
   const ready = new Promise(resolve => {
     const go = () => {
+      if (!checkShortcut()) return resolve(settings);
       paintAll(settings);
       if (!C.SCRIPT_URL || /^PASTE/.test(C.SCRIPT_URL)) return resolve(settings);
       fetch(`${C.SCRIPT_URL}?action=settings&event=${encodeURIComponent(event)}&t=${Math.floor(Date.now() / 20000)}`)
@@ -190,6 +249,7 @@ window.Site = (() => {
             try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {}
             paintAll(settings);
           }
+          shortcutPrompt(settings);
         })
         .catch(() => {})
         .finally(() => resolve(settings));
