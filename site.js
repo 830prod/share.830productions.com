@@ -178,6 +178,7 @@ window.Site = (() => {
     document.querySelectorAll('.tagline').forEach(el => { el.textContent = g.footerText; });
     renderBrand(s);
     renderBlocks(s);
+    document.dispatchEvent(new CustomEvent('site-painted', { detail: s }));
   }
 
   // ---------- Home Screen shortcut (iPhone / iPad), good for two days ----------

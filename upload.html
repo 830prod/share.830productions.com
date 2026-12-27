@@ -148,6 +148,12 @@
 
   .editor.no-edit .looks, .editor.no-edit .adjust, .editor.no-edit #edAll { opacity: .3; pointer-events: none; }
 
+  .roll { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px 24px; padding: clamp(20px, 4vw, 28px); }
+  .roll p { margin: 0; }
+  .roll .left { font: 300 34px/1.2 var(--font-display); margin: 8px 0 2px; }
+  .ed-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-right: auto; font-style: italic; font-size: 16px; }
+  .ed-strip button.flag { box-shadow: inset 0 -4px 0 var(--ink); }
+  .ed-foot { flex-wrap: wrap; gap: 8px 16px; }
   .ed-foot { display: flex; justify-content: flex-end; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
   .ed-foot .btn { width: 100%; }
   @media (min-width: 900px) { .ed-foot .btn { width: auto; } }
@@ -177,6 +183,17 @@
 
   <section class="flow" id="flow" data-state="choose" aria-label="Add your photos">
     <input class="visually-hidden" id="files" type="file" accept="image/*" multiple>
+
+    <div class="roll panel-surface" id="roll" hidden>
+      <input class="visually-hidden" id="shot" type="file" accept="image/*" capture="environment">
+      <div>
+        <p class="label">Film roll</p>
+        <p class="left" id="rollLeft" aria-live="polite"></p>
+        <p class="note">No retakes, no editing. Each shot sends straight to the couple.</p>
+      </div>
+      <button class="btn lg" id="shoot" type="button">Take a photo</button>
+    </div>
+    <p class="note" id="capNote" aria-live="polite" hidden></p>
 
     <div class="step choose">
       <div class="field">
@@ -265,6 +282,7 @@
   </div>
 
   <div class="ed-foot">
+    <div class="ed-warn" id="edWarn" role="alert" hidden><span id="edWarnText"></span><button class="text-btn" id="edDrop" type="button">Remove them</button></div>
     <button class="btn lg" id="edSend" type="button">Send photos</button>
   </div>
 </dialog>
@@ -386,6 +404,7 @@
   // ================= Pop-out editor =================
   const editor = $('editor'), edCanvas = $('edCanvas'), edStrip = $('edStrip');
   const PREVIEW_EDGE = 1200, SMALL_EDGE = 200;
+  let warned = false;
   let batch = [], cur = 0, mid = null, selToken = 0, sendingBatch = false, comparing = false;
 
   // Look swatches, built once
@@ -401,9 +420,78 @@
 
   const edit = () => batch[cur].edit;
 
+  // ================= Film roll and upload cap (per wedding, counted on this phone) =================
+  let rules = { roll: false, shots: 15, uploadCap: 0 };
+  const stored = k => { try { return +localStorage.getItem(k + event) || 0; } catch (e) { return memory[k] || 0; } };
+  const memory = {};
+  const store = (k, v) => { memory[k] = v; try { localStorage.setItem(k + event, v); } catch (e) {} };
+  const shotsLeft = () => Math.max(0, rules.shots - stored('roll-'));
+  // Room left for camera-roll uploads: what has sent, plus what is still in the queue.
+  const capLeft = () => Math.max(0, rules.uploadCap - stored('cap-') - jobs.filter(j => !j.roll && j.state !== 'done').length);
+
+  function paintRules() {
+    $('roll').hidden = !rules.roll;
+    const left = shotsLeft();
+    $('rollLeft').textContent = !rules.shots ? 'Unlimited shots' : left ? `${left} ${left === 1 ? 'shot' : 'shots'} left` : 'Roll finished';
+    $('shoot').disabled = !!rules.shots && !left;
+    const note = $('capNote'); note.hidden = !rules.uploadCap;
+    if (rules.uploadCap) note.textContent = capLeft() ? `Pick your best: you can upload ${capLeft()} more from your camera roll.` : 'You’ve sent all your camera-roll picks. Thank you.';
+  }
+  document.addEventListener('site-painted', e => {
+    const ev = (e.detail && e.detail.event) || {};
+    rules = { roll: !!ev.roll, shots: ev.shots === undefined ? 15 : +ev.shots, uploadCap: +ev.uploadCap || 0 };
+    paintRules();
+  });
+  S.ready.then(s => document.dispatchEvent(new CustomEvent('site-painted', { detail: s })));
+
+  $('shoot').onclick = () => $('shot').click();
+  $('shot').addEventListener('change', e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file || (rules.shots && !shotsLeft())) return;
+    store('roll-', stored('roll-') + 1); // the shot is spent the moment it is taken
+    start([{ file, edit: { ...blankEdit(), look: 'film' }, roll: true }]);
+    paintRules();
+  });
+
+  // ================= Quality check =================
+  // Sharpness (variance of edges), brightness, and a 64-bit fingerprint for near-identical shots.
+  function analyze(img) {
+    const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+    const k = Math.min(1, 256 / Math.max(sw, sh)), w = Math.max(9, Math.round(sw * k)), h = Math.max(8, Math.round(sh * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const gray = (cw, ch) => {
+      x.drawImage(img, 0, 0, cw, ch);
+      const d = x.getImageData(0, 0, cw, ch).data, g = new Float32Array(cw * ch);
+      for (let i = 0; i < g.length; i++) g[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+      return g;
+    };
+    const g = gray(w, h);
+    let light = 0; g.forEach(v => { light += v; }); light /= g.length;
+    let sum = 0, sq = 0, n = 0;
+    for (let y = 1; y < h - 1; y++) for (let i = y * w + 1; i < y * w + w - 1; i++) {
+      const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+      sum += l; sq += l * l; n++;
+    }
+    const tiny = gray(9, 8);
+    let hash = '', nib = 0, bits = 0;
+    for (let y = 0; y < 8; y++) for (let col = 0; col < 8; col++) {
+      nib = (nib << 1) | (tiny[y * 9 + col] > tiny[y * 9 + col + 1] ? 1 : 0);
+      if (++bits === 4) { hash += nib.toString(16); nib = 0; bits = 0; }
+    }
+    return { s: Math.round(sq / n - (sum / n) ** 2), l: Math.round(light), h: hash };
+  }
+  const looksBad = q => !!q && (q.s < 45 || q.l < 35);
+
   function openEditor(fileList) {
-    const files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    let files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
     if (!files.length) return;
+    if (rules.uploadCap) {
+      const room = capLeft();
+      if (!room) { paintRules(); $('capNote').scrollIntoView({ block: 'center' }); return; }
+      if (files.length > room) { files = files.slice(0, room); $('capNote').textContent = `Only the first ${room} were added. That’s your limit.`; }
+    }
+    warned = false; $('edWarn').hidden = true;
     batch = files.map(file => {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.append(document.createElement('canvas'));
@@ -428,6 +516,7 @@
       const img = await loadImage(p.file);
       if (!img) { p.ok = false; continue; }
       p.ok = true; p.small = paint(document.createElement('canvas'), img, blankEdit(), SMALL_EDGE);
+      p.q = analyze(img);
       drawThumb(p);
       if (p === batch[cur]) drawLooks();
     }
@@ -489,7 +578,7 @@
   function updateChrome() {
     const n = batch.length;
     $('edTitle').textContent = n > 1 ? `Photo ${cur + 1} of ${n}` : 'Your photo';
-    $('edSend').textContent = n === 1 ? 'Send photo' : `Send ${n} photos`;
+    $('edSend').textContent = warned && !$('edWarn').hidden ? 'Send anyway' : n === 1 ? 'Send photo' : `Send ${n} photos`;
     edStrip.hidden = n < 2;
     $('edAll').hidden = n < 2;
     batch.forEach((p, i) => {
@@ -551,7 +640,25 @@
     if (Math.abs(dx) > 60 && batch.length > 1) { compare(false); select(cur + (dx < 0 ? 1 : -1)); }
   });
 
+  $('edDrop').onclick = () => {
+    batch.filter(p => looksBad(p.q)).forEach(p => p.btn.remove());
+    batch = batch.filter(p => !looksBad(p.q));
+    $('edWarn').hidden = true;
+    if (!batch.length) { editor.close(); return; }
+    select(0);
+  };
+
   $('edSend').onclick = () => {
+    // One gentle warning before anything blurry or very dark goes out.
+    const bad = batch.filter(p => looksBad(p.q));
+    if (bad.length && !warned) {
+      warned = true;
+      bad.forEach(p => p.btn.classList.add('flag'));
+      $('edWarnText').textContent = bad.length === 1 ? 'One photo looks blurry or dark.' : `${bad.length} photos look blurry or dark.`;
+      $('edWarn').hidden = false; $('edSend').textContent = 'Send anyway';
+      select(batch.indexOf(bad[0]));
+      return;
+    }
     sendingBatch = true;
     const toSend = batch;
     editor.close();
@@ -588,11 +695,11 @@
   function start(items) {
     try { localStorage.setItem('guest-uploader', who.value.trim()); } catch (e) {}
     items.forEach(p => {
-      const job = { file: p.file, edit: p.ok === false ? blankEdit() : p.edit, state: 'waiting', tile: addTile() };
+      const job = { file: p.file, edit: p.ok === false ? blankEdit() : p.edit, roll: !!p.roll, state: 'waiting', tile: addTile() };
       if (p.small) { paint(job.tile.firstChild, p.small, job.edit, 240); job.thumbed = true; }
       jobs.push(job); paintTile(job);
     });
-    run();
+    run(); paintRules();
   }
 
   function retry() {
@@ -614,7 +721,8 @@
       active++; job.state = 'sending'; paintTile(job);
       send(job).then(ok => {
         job.state = ok ? 'done' : 'error'; paintTile(job);
-        active--; update(); pump();
+        if (ok && !job.roll) store('cap-', stored('cap-') + 1);
+        active--; update(); pump(); paintRules();
       });
     }
     if (!busy() && jobs.length) finish();
@@ -653,14 +761,15 @@
     const img = await loadImage(file);
     if (img) {
       if (!job.thumbed) { job.thumbed = true; paint(job.tile.firstChild, img, job.edit, 240); }
+      const meta = Object.assign(analyze(img), job.roll ? { r: 1 } : {});
       const full = paint(document.createElement('canvas'), img, job.edit, C.MAX_EDGE);
       const blob = await new Promise(res => full.toBlob(res, 'image/jpeg', C.JPEG_QUALITY));
       full.width = full.height = 0; // hand the memory back straight away
-      if (blob) return { data: await toBase64(blob), mimeType: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
+      if (blob) return { meta, data: await toBase64(blob), mimeType: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
     }
     // Browser can't decode it (e.g. HEIC on some Android/desktop browsers): send the original.
     const type = file.type || (/\.heif$/i.test(file.name) ? 'image/heif' : 'image/heic');
-    return { data: await toBase64(file), mimeType: type, name: file.name };
+    return { meta: job.roll ? { r: 1 } : {}, data: await toBase64(file), mimeType: type, name: file.name };
   }
 
   const toBase64 = blob => new Promise((res, rej) => {

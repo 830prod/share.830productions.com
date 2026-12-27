@@ -20,7 +20,7 @@
     { label: 'Schedule', title: 'Today', body: '4:00 Ceremony\n5:00 Cocktail hour\n6:30 Dinner\n8:00 First dance' },
     { label: 'Thank you', title: 'Thank you', body: 'Your photos mean the world to us.' }
   ];
-  const EMPTY_EVENT = () => ({ closed: false, logo: '', logoHeight: 44, customTheme: false, theme: {}, uploadLede: '', galleryLede: '', blocks: [] });
+  const EMPTY_EVENT = () => ({ roll: false, shots: 15, uploadCap: 0, closed: false, logo: '', logoHeight: 44, customTheme: false, theme: {}, uploadLede: '', galleryLede: '', blocks: [] });
 
   let pw = sessionStorage.getItem('admin-pw') || '';
   let data = null;                 // { global, pages, events: [{ slug, title, settings }] }
@@ -183,6 +183,16 @@
             <div class="row"><button class="btn-a ghost sm" data-act="logo-pick" type="button">${s.logo ? 'Replace logo' : 'Choose file'}</button>${s.logo ? '<button class="btn-a danger sm" data-act="logo-remove" type="button">Remove</button>' : ''}</div>
             <p class="hint">PNG with a transparent background looks best. Large files are shrunk automatically.</p>
           </div>
+        </div>
+      </section>
+
+      <section class="card" data-scope="event:${esc(e.slug)}">
+        <h2>Film roll &amp; limits</h2><p class="sub2">A built-in camera with a set number of shots, and an optional cap on camera-roll uploads. Both count per guest’s phone.</p>
+        <label class="switch"><input type="checkbox" data-ev="roll" ${s.roll ? 'checked' : ''}><span class="tr"></span><b>Film roll camera</b></label>
+        <p class="hint">Opens the phone’s camera. Each shot gets the film look and sends right away: no retakes, no editing. Uploading from the camera roll still works.</p>
+        <div class="grid two" style="margin-top:18px">
+          <div><label class="lbl" for="e_shots">Shots per roll</label><select class="sel" id="e_shots" data-ev="shots">${[[15, '15'], [24, '24'], [36, '36'], [0, 'Unlimited']].map(o => `<option value="${o[0]}"${+s.shots === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+          <div><label class="lbl" for="e_cap">Camera-roll uploads per guest</label><select class="sel" id="e_cap" data-ev="uploadCap">${[[0, 'No limit'], [5, 'Best 5'], [10, 'Best 10'], [15, 'Best 15'], [25, 'Best 25']].map(o => `<option value="${o[0]}"${+s.uploadCap === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>
         </div>
       </section>
 
@@ -479,6 +489,7 @@
       if (k === 'customTheme') { e2.settings.customTheme = t.checked; $('#evColors').hidden = !t.checked; if (t.checked && !hexOk(e2.settings.theme.bg)) Object.assign(e2.settings.theme, evTheme(e2)); return touch(); }
       if (k === 'logoHeight') { e2.settings.logoHeight = +t.value; $('#lhOut').textContent = t.value + 'px'; return refreshStatus(); }
       if (t.type === 'checkbox') { e2.settings[k] = t.checked; return touch(); }
+      if (k === 'shots' || k === 'uploadCap') { e2.settings[k] = +t.value; return refreshStatus(); }
       e2.settings[k] = t.value; return refreshStatus();
     }
     if (t.dataset.block) {

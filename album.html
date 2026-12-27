@@ -23,6 +23,9 @@
   .count small { display: block; font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
   @media (max-width: 600px) { .count { text-align: left; display: flex; align-items: baseline; gap: 12px; font-size: 40px; } .count small { margin: 0; } }
 
+  .tabs { display: flex; gap: 28px; margin: 0 0 20px; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; cursor: pointer; color: var(--muted); font: 600 12px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; }
+  .tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
   .grid { columns: 4 240px; column-gap: 8px; }
   @media (max-width: 520px) { .grid { columns: 2; column-gap: 6px; } }
   .shot {
@@ -92,6 +95,10 @@
 
   <div class="custom-blocks" data-blocks="top"></div>
 
+  <div class="tabs" id="tabs" role="group" aria-label="Which photos" hidden>
+    <button type="button" data-tab="best" aria-pressed="true">Highlights <span id="nBest"></span></button>
+    <button type="button" data-tab="all" aria-pressed="false">Everything <span id="nAll"></span></button>
+  </div>
   <section class="grid" id="grid" aria-label="Guest photos"></section>
 
   <section class="empty" id="empty" hidden>
@@ -168,8 +175,32 @@
     $('empty').hidden = false; $('refresh').hidden = !!final;
   }
 
-  function show(list) {
-    const key = list.map(p => p.id).join();
+  // Highlights: leaves out blurry and very dark shots, and keeps only the sharpest of a near-identical burst.
+  let everything = [], tab = 'best';
+  const apart = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+  function highlights(list) {
+    const good = list.filter(p => !(p.s !== undefined && p.s < 45) && !(p.l !== undefined && p.l < 35));
+    const kept = [];
+    good.slice().sort((a, b) => (b.s || 0) - (a.s || 0)).forEach(p => {
+      const twin = p.h && kept.some(k => k.h && Math.abs(k.at - p.at) < 120000 && apart(k.h, p.h) <= 8);
+      if (!twin) kept.push(p);
+    });
+    const ids = new Set(kept.map(p => p.id));
+    return list.filter(p => ids.has(p.id));
+  }
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    tab = b.dataset.tab; show(everything);
+  });
+
+  function show(all) {
+    everything = all;
+    const best = highlights(all), sorted = best.length < all.length && best.length > 0;
+    $('tabs').hidden = !sorted;
+    $('nBest').textContent = best.length; $('nAll').textContent = all.length;
+    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    const list = sorted && tab === 'best' ? best : all;
+    const key = list.map(p => p.id).join() + '|' + all.length;
     if (key === shown) return; // nothing new: leave the grid alone
     shown = key; photos = list;
     $('countNum').textContent = list.length;

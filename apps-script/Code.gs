@@ -80,7 +80,7 @@ function savePhoto_(body) {
   const fileName = stamp + '_' + who + '_' + original + '.' + ext;
 
   const file = folder.createFile(Utilities.newBlob(bytes, type, fileName));
-  file.setDescription('Uploaded by ' + who + ' via guest uploads');
+  file.setDescription('Uploaded by ' + who + ' via guest uploads' + '\n' + JSON.stringify(cleanMeta_(body.meta)));
   if (MAKE_FILES_VIEWABLE) {
     try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
     catch (err) { /* Some Workspace accounts block link sharing; uploads still work. */ }
@@ -102,12 +102,15 @@ function listPhotos_(slug, key) {
   while (files.hasNext()) {
     const f = files.next();
     if (f.getMimeType().indexOf('image/') !== 0) continue;
-    photos.push({
+    const desc = String(f.getDescription() || '').split('\n');
+    let meta = {};
+    try { meta = desc[1] ? JSON.parse(desc[1]) : {}; } catch (err) {}
+    photos.push(Object.assign(cleanMeta_(meta), {
       id: f.getId(),
       name: f.getName(),
-      by: (f.getDescription() || '').replace(/^Uploaded by /, '').replace(/ via (830 )?guest uploads$/, ''),
+      by: desc[0].replace(/^Uploaded by /, '').replace(/ via (830 )?guest uploads$/, ''),
       at: f.getDateCreated().getTime()
-    });
+    }));
   }
   photos.sort(function (a, b) { return b.at - a.at; });
   let folderUrl = '';
@@ -275,6 +278,9 @@ function cleanEvent_(e) {
     customTheme: !!e.customTheme,
     theme: theme_(e.theme),
     closed: !!e.closed,
+    roll: !!e.roll,
+    shots: Math.max(0, Math.min(99, e.shots === undefined ? 15 : Number(e.shots) || 0)),
+    uploadCap: Math.max(0, Math.min(200, Number(e.uploadCap) || 0)),
     uploadLede: str_(e.uploadLede, 400),
     galleryLede: str_(e.galleryLede, 400),
     blocks: blocks
@@ -320,6 +326,17 @@ function titleFor_(folder, slug) {
   const d = (folder.getDescription() || '').trim();
   if (d) return d;
   return slug.split('-').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+}
+
+// Small quality notes the browser measures, used to sort the couple's album into Highlights.
+function cleanMeta_(m) {
+  m = m || {};
+  const out = {};
+  if (typeof m.s === 'number') out.s = Math.round(m.s);                   // sharpness
+  if (typeof m.l === 'number') out.l = Math.round(m.l);                   // brightness 0-255
+  if (/^[0-9a-f]{16}$/.test(m.h || '')) out.h = m.h;                      // look-alike fingerprint
+  if (m.r) out.r = 1;                                                     // taken on the film roll
+  return out;
 }
 
 function clean_(s) {

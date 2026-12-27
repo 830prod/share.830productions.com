@@ -82,3 +82,13 @@ Your links:
 - **Brand & footer**: the name beside the reel, the footer line, and how strong the black reel watermark is.
 - A live preview on the right shows unsaved changes. **Save changes** writes small JSON files into Drive (`_site-settings.json` in the parent folder, `_event.json` in each event folder). Guests see changes within about a minute.
 - **Tools & backup** downloads or restores everything as one file.
+
+## Film roll, limits and Highlights
+
+Set per wedding (admin → the wedding → **Film roll & limits**):
+
+- **Film roll camera**: guests shoot with their phone's camera, 15 / 24 / 36 / unlimited shots, film look, sent immediately with no retakes or editing. Camera-roll uploading still works.
+- **Camera-roll cap**: "Best 5/10/15/25" per guest.
+- Both limits are counted on the guest's phone, so they are soft: another browser starts a fresh count.
+
+Guests get one warning before sending a blurry or very dark photo. The couple's album opens on **Highlights**, which leaves out those and near-identical bursts; **Everything** shows all of it. Nothing is deleted. Photos uploaded before this update count as highlights.
