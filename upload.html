@@ -148,63 +148,91 @@
 
   .editor.no-edit .looks, .editor.no-edit .adjust, .editor.no-edit #edAll { opacity: .3; pointer-events: none; }
 
-  /* ---------- The back of a disposable camera ---------- */
-  .cam-wrap { display: grid; gap: 10px; width: 100%; max-width: 440px; justify-self: center; }
-  .cam-wrap[hidden], .cam [hidden] { display: none; }
-  .cam {
-    --shell: color-mix(in srgb, var(--ink) 93%, var(--bg));
-    --shell-hi: color-mix(in srgb, var(--ink) 76%, var(--bg));
-    position: relative; margin-top: 18px; padding: 14px; border-radius: 18px; background: var(--shell); color: var(--bg);
-    box-shadow: inset 0 1px 0 var(--shell-hi), 0 22px 40px -18px rgba(20, 19, 17, .55);
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  /* ---------- Film camera: a card on the page, then a full-screen takeover ---------- */
+  .fc-card, .fc {
+    --film-body: color-mix(in srgb, var(--accent) 9%, var(--bg));
+    --film-soft: color-mix(in srgb, var(--accent) 45%, var(--bg));
+    --film-line: color-mix(in srgb, var(--ink) 22%, var(--bg));
+    font-family: var(--font-display);
   }
-  .cam button { font-family: var(--font-display); color: inherit; cursor: pointer; }
-  .cam-shutter {
-    position: absolute; top: -17px; right: 30px; width: 78px; height: 22px; padding: 0; border: 0; border-radius: 10px 10px 2px 2px;
-    background: var(--shell-hi); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--bg) 35%, transparent);
+  .fc-card {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; padding: 18px; cursor: pointer; text-align: left;
+    background: var(--film-body); color: var(--ink); border: 1px solid var(--film-line); border-radius: 16px; box-shadow: 0 8px 20px -14px rgba(20, 19, 17, .5);
   }
-  .cam-shutter::after { content: ""; position: absolute; inset: -14px -12px -6px; } /* a bigger target */
-  .cam-shutter:active:not(:disabled), .cam-shutter.down { transform: translateY(6px); }
-  .cam-top { display: flex; align-items: center; gap: 14px; min-height: 30px; margin-bottom: 10px; }
-  .cam-chip { background: none; border: 1px solid var(--shell-hi); border-radius: 20px; padding: 7px 11px; font-size: 9px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
-  .cam-chip[aria-pressed="true"] { background: var(--bg); border-color: var(--bg); color: var(--ink); }
-  .cam-ready { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 600 9px/1 var(--font-display); letter-spacing: .24em; text-transform: uppercase; }
-  .cam-ready i { width: 9px; height: 9px; border-radius: 50%; background: var(--shell-hi); }
-  .cam-ready.on i { background: #ff5a2a; box-shadow: 0 0 10px 2px rgba(255, 90, 42, .7); }
-  .cam-finder { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #0c0c0b; border: 7px solid #050505; box-shadow: 0 0 0 1px var(--shell-hi); }
-  .cam-finder video { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.18) saturate(.85) contrast(.95); }
-  .cam-finder::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 44px rgba(0, 0, 0, .55); }
-  .cam-screen { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; color: #f6f1e7; }
-  .cam-screen p { margin: 0; font-style: italic; font-size: 16px; }
-  .cam-screen strong { font: 300 24px/1.2 var(--font-display); }
-  .cam .cam-big { background: #f6f1e7; color: #171614; border: 0; border-radius: 30px; padding: 13px 22px; font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
-  .cam .cam-big.more { background: #ffb02e; animation: cam-pulse 1.6s ease-in-out infinite; }
-  @keyframes cam-pulse { 50% { transform: scale(1.06); } }
-  .cam-flash { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
-  .cam-flash.go { animation: cam-flash .5s ease-out; }
-  @keyframes cam-flash { 0%, 15% { opacity: 1; } 100% { opacity: 0; } }
-  .cam-label {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-    margin-top: 12px; padding: 12px 0 12px 12px; border-radius: 10px; background: var(--bg); color: var(--ink);
+  .fc-card[hidden], .fc [hidden] { display: none; }
+  .fc-card:active { transform: translateY(1px); box-shadow: none; }
+  .fc-card b { display: block; font-style: normal; font-family: var(--font-display); font-size: 21px; font-weight: 600; line-height: 1.2; }
+  .fc-card span { display: block; font: italic 16px/1.3 var(--font-text); }
+
+  /* A little drawn camera */
+  .fc-art { position: relative; width: 84px; height: 56px; border-radius: 9px; border: 2px solid var(--ink); background: linear-gradient(var(--bg) 0 32%, var(--accent) 32% 46%, var(--film-soft) 46% 58%, var(--bg) 58%); }
+  .fc-art::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -13px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, #5f6368 0 28%, #14110e 30% 62%, var(--bg) 64%); border: 2px solid var(--ink); }
+  .fc-art::after { content: ""; position: absolute; right: 8px; top: -10px; width: 20px; height: 8px; border-radius: 4px 4px 0 0; background: var(--accent); border: 2px solid var(--ink); border-bottom: 0; }
+  .fc-art.big { width: 180px; height: 118px; border-radius: 16px; transform: rotate(-4deg); margin-bottom: 8px; }
+  .fc-art.big::before { width: 68px; height: 68px; margin: -30px 0 0 -34px; }
+  .fc-art.big::after { right: 22px; top: -15px; width: 40px; height: 13px; }
+
+  .fc {
+    position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
+    background: var(--film-body); color: var(--ink); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .cam-counter { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #f4efe3; color: #171614; border: 5px solid var(--shell); }
-  .cam-counter span { font: 600 21px/1 var(--font-display); font-variant-numeric: tabular-nums; }
-  .cam-counter span.roll-in { animation: cam-count .35s var(--ease-cut); }
-  @keyframes cam-count { from { transform: translateY(-160%); } }
-  .cam-brand { min-width: 0; line-height: 1.25; }
-  .cam-brand b { display: block; font: 600 9px/1.6 var(--font-display); letter-spacing: .24em; text-transform: uppercase; }
-  .cam-brand span { display: block; font-style: italic; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cam-wheel {
-    width: 92px; height: 52px; margin-right: -22px; border-radius: 8px; cursor: grab; touch-action: none; border: 0; padding: 0;
-    background: repeating-linear-gradient(90deg, var(--shell) 0 5px, var(--shell-hi) 5px 8px, #000 8px 10px);
-    box-shadow: inset 10px 0 12px -6px #000, inset -10px 0 12px -6px #000;
+  .fc button { font-family: var(--font-display); cursor: pointer; }
+  .fc-view { display: none; height: 100%; }
+  .fc[data-view="start"] .fc-view.start, .fc[data-view="end"] .fc-view.end {
+    display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; overflow-y: auto; text-align: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
   }
-  .cam-wheel.wind { animation: cam-nudge 1s ease-in-out infinite; outline: 3px solid #ffb02e; outline-offset: 2px; }
-  @keyframes cam-nudge { 50% { transform: translateX(-4px); } }
-  .cam-hint { margin: 10px 2px 0; text-align: center; font: 600 10px/1.5 var(--font-display); letter-spacing: .22em; text-transform: uppercase; }
-  .cam-under { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
-  .cam-under p { margin: 0; }
-  @media (prefers-reduced-motion: reduce) { .cam-flash.go, .cam-wheel.wind, .cam .cam-big.more { animation: none; } }
+  .fc h2 { margin: 0; font-weight: 600; font-size: clamp(30px, 9vw, 44px); line-height: 1.05; text-transform: uppercase; }
+  .fc p { margin: 0; font: italic 19px/1.35 var(--font-text); }
+  .fc-btn { min-width: 240px; padding: 18px 28px; border: 1px solid var(--accent); border-radius: 40px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .fc-btn:active { transform: translateY(1px); }
+  .fc-btn.teal { background: transparent; border-color: var(--ink); color: var(--ink); }
+  .fc-link { background: none; border: 0; padding: 10px; color: var(--ink); font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
+  .fc-name { width: 240px; padding: 12px 16px; border: 1px solid var(--film-line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 400 17px var(--font-text); text-align: center; user-select: text; -webkit-user-select: text; }
+
+  .fc[data-view="shoot"] .fc-view.shoot {
+    display: grid; grid-template: "top" auto "find" minmax(0, 1fr) "ctl" auto / minmax(0, 1fr); gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
+  }
+  .fc-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .fc-round { width: 46px; height: 46px; padding: 0; border: 1px solid var(--film-line); border-radius: 50%; background: var(--bg); color: var(--ink); font-size: 18px; font-weight: 600; }
+  .fc-count { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; border-radius: 40px; background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+  .fc-count i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--bg); color: var(--ink); font-style: normal; font-size: 19px; letter-spacing: 0; }
+  .fc-count i span { display: block; }
+  .fc-count i span.roll-in { animation: fc-count .35s var(--ease-cut); }
+  @keyframes fc-count { from { transform: translateY(-180%); } }
+  .fc-finder { grid-area: find; position: relative; min-height: 0; border-radius: 22px; overflow: hidden; background: #0c0c0b; border: 6px solid var(--ink); }
+  .fc-finder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: sepia(.18) saturate(1.05) contrast(.96); }
+  .fc-finder p { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #f6f1e7; }
+  .fc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .fc-flash.go { animation: fc-flash .5s ease-out; }
+  @keyframes fc-flash { 0%, 15% { opacity: 1; } 100% { opacity: 0; } }
+  .fc-status { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); white-space: nowrap; padding: 8px 16px; border: 0; border-radius: 30px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+  .fc-status:empty { display: none; }
+  .fc-status.bad { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+  /* The film strip that runs past as the camera winds itself on */
+  .fc-wind { position: absolute; left: 0; right: 0; bottom: 0; height: 0; overflow: hidden; background: repeating-linear-gradient(90deg, var(--bg) 0 12px, var(--ink) 12px 26px); transition: height .15s; }
+  .fc-wind.on { height: 14px; animation: fc-wind .9s steps(12); }
+  @keyframes fc-wind { to { background-position: -312px 0; } }
+
+  .fc-ctl { grid-area: ctl; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; gap: 10px; }
+  .fc-shutter { width: 92px; height: 92px; padding: 0; border-radius: 50%; border: 4px solid var(--ink); background: var(--accent); box-shadow: inset 0 0 0 6px var(--bg); transition: transform .08s, background .2s; }
+  .fc-shutter:active:not(:disabled) { transform: scale(.9); }
+  .fc-shutter:disabled { background: var(--film-line); cursor: default; }
+  .fc-side { display: grid; justify-items: center; gap: 5px; border: 0; background: none; color: var(--ink); font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+  .fc-side i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--film-line); background: var(--bg); font-style: normal; font-size: 22px; }
+  .fc-side[aria-pressed="true"] i { background: var(--accent); color: var(--on-accent); }
+  .fc-stripes { width: 46px; height: 34px; border-radius: 6px; background: linear-gradient(var(--accent) 0 33%, var(--film-soft) 33% 66%, var(--bg) 66%); border: 2px solid var(--ink); }
+
+  /* Held sideways, like a real camera: shutter under the right thumb */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .fc[data-view="shoot"] .fc-view.shoot { grid-template: "top find ctl" minmax(0, 1fr) / auto minmax(0, 1fr) auto; }
+    .fc-top { flex-direction: column; }
+    .fc-count { flex-direction: column; padding: 6px 6px 10px; border-radius: 30px; }
+    .fc-count em { display: none; }
+    .fc-ctl { grid-template-columns: auto; grid-template-rows: 1fr auto 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .fc-flash.go, .fc-wind.on { animation: none; } }
   .ed-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-right: auto; font-style: italic; font-size: 16px; }
   .ed-strip button.flag { box-shadow: inset 0 -4px 0 var(--ink); }
   .ed-foot { flex-wrap: wrap; gap: 8px 16px; }
@@ -238,37 +266,10 @@
   <section class="flow" id="flow" data-state="choose" aria-label="Add your photos">
     <input class="visually-hidden" id="files" type="file" accept="image/*" multiple>
 
-    <div class="cam-wrap" id="roll" hidden>
-      <input class="visually-hidden" id="shot" type="file" accept="image/*" capture="environment">
-      <div class="cam" id="cam">
-        <button class="cam-shutter" id="shoot" type="button" aria-label="Take the picture"></button>
-        <div class="cam-top">
-          <button class="cam-chip" id="camFlashBtn" type="button" aria-pressed="false" hidden>Flash</button>
-          <button class="cam-chip" id="camSound" type="button" aria-pressed="true">Sound</button>
-          <span class="cam-ready" id="camReady"><i></i>Ready</span>
-        </div>
-        <div class="cam-finder">
-          <video id="camVideo" playsinline muted autoplay aria-label="Viewfinder"></video>
-          <div class="cam-screen" id="camScreen">
-            <strong id="camTitle">Your film roll</strong>
-            <p id="camText">No retakes. No peeking. Make each one count.</p>
-            <button class="cam-big" id="camLoad" type="button">Load the film</button>
-            <button class="cam-big more" id="camMore" type="button" hidden>One More Please!</button>
-          </div>
-          <div class="cam-flash" id="camFlash"></div>
-        </div>
-        <div class="cam-label">
-          <div class="cam-counter" aria-live="polite"><span id="rollLeft"></span></div>
-          <div class="cam-brand"><b id="camExp">Single use camera</b><span id="camNames"></span></div>
-          <button class="cam-wheel" id="camWheel" type="button" aria-label="Wind the film"></button>
-        </div>
-        <p class="cam-hint" id="camHint" aria-live="polite"></p>
-      </div>
-      <div class="cam-under">
-        <button class="text-btn" id="camPhone" type="button">Dark in here? Use phone flash</button>
-        <p class="note" id="camSent" aria-live="polite"></p>
-      </div>
-    </div>
+    <button class="fc-card" id="roll" type="button" hidden>
+      <span class="fc-art" aria-hidden="true"></span>
+      <span><b id="cardTitle">Open the film camera</b><span id="cardText"></span></span>
+    </button>
     <p class="note" id="capNote" aria-live="polite" hidden></p>
 
     <div class="step choose">
@@ -363,6 +364,47 @@
   </div>
 </dialog>
 
+<dialog class="fc" id="cam" data-view="start" aria-label="Film camera">
+  <input class="visually-hidden" id="shot" type="file" accept="image/*" capture="environment">
+
+  <div class="fc-view start">
+    <span class="fc-art big" aria-hidden="true"></span>
+    <h2 id="camNames">Film roll</h2>
+    <p id="camIntro"></p>
+    <input class="fc-name" id="camName" type="text" autocomplete="name" maxlength="40" placeholder="Your name (optional)" aria-label="Your name, optional">
+    <button class="fc-btn" id="camLoad" type="button">Start shooting</button>
+    <button class="fc-link" data-close type="button">Upload from my photos instead</button>
+  </div>
+
+  <div class="fc-view shoot">
+    <div class="fc-top">
+      <button class="fc-round" data-close type="button" aria-label="Close the camera">✕</button>
+      <span class="fc-count" aria-live="polite"><i><span id="rollLeft"></span></i><em style="font-style:normal">shots left</em></span>
+      <button class="fc-round" id="camSound" type="button" aria-label="Sound" aria-pressed="true">♪</button>
+    </div>
+    <div class="fc-finder">
+      <video id="camVideo" playsinline muted autoplay aria-label="Viewfinder"></video>
+      <p id="camOff" hidden>Press the big button to open your camera.</p>
+      <button class="fc-status" id="camSent" type="button" aria-live="polite"></button>
+      <div class="fc-wind" id="camWind"></div>
+      <div class="fc-flash" id="camFlash"></div>
+    </div>
+    <div class="fc-ctl">
+      <button class="fc-side" id="camFlashBtn" type="button" aria-pressed="false"><i>&#9889;&#65038;</i>Flash</button>
+      <button class="fc-shutter" id="shoot" type="button" aria-label="Take the picture"></button>
+      <span class="fc-stripes" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <div class="fc-view end">
+    <span class="fc-art big" aria-hidden="true"></span>
+    <h2 id="camTitle">That’s the roll!</h2>
+    <p id="camText"></p>
+    <button class="fc-btn" id="camMore" type="button">One More Please!</button>
+    <button class="fc-btn teal" data-close type="button">Done</button>
+  </div>
+</dialog>
+
 <footer class="site-footer">
   <img class="foot-reel" data-reel src="assets/reel.png" alt="">
   <span class="tagline"></span>
@@ -376,6 +418,7 @@
   try { who.value = localStorage.getItem('guest-uploader') || ''; } catch (e) {}
 
   function missing(msg) {
+    if ($('cam').open) $('cam').close();
     $('hero').hidden = true; flow.hidden = true; $('missing').hidden = false;
     $('navUpload').hidden = true;
     if (msg) $('missingText').textContent = msg + ' Check the QR code or link you were given.';
@@ -515,6 +558,7 @@
     const ev = (e.detail && e.detail.event) || {};
     rules = { roll: !!ev.roll, shots: ev.shots === undefined ? 15 : +ev.shots, uploadCap: +ev.uploadCap || 0 };
     paintRules();
+    if (rules.roll && !offered && !spent() && !flow.hidden && !editor.open && window.self === window.top) openCamera();
   });
   S.ready.then(s => document.dispatchEvent(new CustomEvent('site-painted', { detail: s })));
 
@@ -550,52 +594,63 @@
   function play(name) { wake(); if (soundOn && audio) SOUNDS[name](); }
   const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
 
-  // ----- The camera -----
-  const video = $('camVideo');
-  let stream = null, starting = false, noLive = false, wound = true, clicks = 0, flashOn = false;
-  const WIND_CLICKS = 5;
+  // ----- The camera: takes over the screen, one big button, winds itself -----
+  const cam = $('cam'), video = $('camVideo');
+  let stream = null, starting = false, noLive = false, winding = false, firing = false, flashOn = false, torchOk = false, offered = false;
   const spent = () => !!rules.shots && !shotsLeft();
-  const usable = () => !!stream || noLive;
+  const show = view => { cam.dataset.view = view; if (view !== 'shoot') stopCamera(); paintCam(); };
 
   function paintCam() {
-    const left = shotsLeft(), out = spent(), counter = $('rollLeft');
+    const left = shotsLeft(), out = spent(), more = out && !stored('extra-'), counter = $('rollLeft');
     const text = !rules.shots ? '∞' : String(left);
     if (counter.textContent !== text) {
       counter.textContent = text;
       counter.classList.remove('roll-in'); void counter.offsetWidth; counter.classList.add('roll-in');
     }
-    counter.parentNode.setAttribute('aria-label', !rules.shots ? 'Unlimited shots' : `${left} ${left === 1 ? 'shot' : 'shots'} left`);
-    $('camExp').textContent = rules.shots ? `Single use · ${rules.shots} exp` : 'Single use camera';
+    const shots = `${left} ${left === 1 ? 'shot' : 'shots'} left`;
+    $('cardTitle').textContent = out ? (more ? 'One More Please!' : 'That’s a wrap') : 'Open the film camera';
+    $('cardText').textContent = out ? (more ? 'Your roll is done. Take one extra.' : 'Every shot is with the couple.') : !rules.shots ? 'Unlimited shots. No retakes.' : `${shots}. No retakes.`;
     $('camNames').textContent = $('eventTitle').textContent;
-    if (out) stopCamera();
-
-    const screen = $('camScreen'), more = out && !stored('extra-');
-    screen.hidden = !out && usable() && !noLive;
-    $('camLoad').hidden = out || usable();
+    $('camIntro').textContent = !rules.shots ? 'No retakes, no peeking. Just shoot.' : `${shots}. No retakes, no peeking.`;
+    $('camText').textContent = more ? 'Something too good to miss?' : 'Every shot is with the couple. Thank you.';
     $('camMore').hidden = !more;
-    $('camTitle').textContent = out ? (more ? 'End of the roll' : 'That’s a wrap') : noLive ? 'Ready when you are' : 'Your film roll';
-    $('camText').textContent = out ? (more ? 'Something too good to miss?' : 'Every shot is with the couple. Thank you.')
-      : noLive ? 'Press the button on top to shoot.' : 'No retakes. No peeking. Make each one count.';
-
-    const ready = !out && wound && usable();
-    $('camReady').classList.toggle('on', ready);
-    $('shoot').disabled = !ready;
-    $('camWheel').classList.toggle('wind', !wound && !out);
-    $('camHint').textContent = out ? '' : !usable() ? 'Load the film to start' : wound ? 'Press the button on top' : 'Wind the wheel →';
-    $('camPhone').hidden = out || noLive || !wound;
+    $('camTitle').textContent = out && !more ? 'That’s a wrap!' : 'That’s the roll!';
+    $('shoot').disabled = out || winding || (!stream && !noLive);
+    $('camOff').hidden = !noLive;
+    video.hidden = noLive;
   }
 
+  function openCamera() {
+    if (cam.open) return;
+    offered = true;
+    $('camName').value = who.value;
+    cam.showModal();
+    document.documentElement.style.overflow = 'hidden';
+    show(spent() ? 'end' : 'start');
+  }
+  cam.addEventListener('close', () => {
+    document.documentElement.style.overflow = '';
+    stopCamera(); paintRules();
+    if (jobs.length && !busy() && count('error')) { quiet = false; finish(); }
+  });
+  cam.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => cam.close()));
+  $('roll').onclick = openCamera;
+  $('camName').addEventListener('input', e => { who.value = e.target.value; });
+
   async function startCamera() {
-    if (stream || starting || spent()) return;
+    if (stream || starting || noLive || spent()) return;
     starting = true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-      const track = stream.getVideoTracks()[0], can = track.getCapabilities ? track.getCapabilities() : {};
-      $('camFlashBtn').hidden = !can.torch;
+      const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      if (!cam.open || cam.dataset.view !== 'shoot') got.getTracks().forEach(t => t.stop()); // closed while asking
+      else {
+        stream = got; video.srcObject = stream;
+        await video.play().catch(() => {});
+        const track = stream && stream.getVideoTracks()[0];
+        torchOk = !!(track && track.getCapabilities && track.getCapabilities().torch);
+      }
     } catch (e) {
-      noLive = true; // blocked or unsupported: the shutter opens the phone's own camera instead
+      noLive = true; // blocked or unsupported: the button opens the phone's own camera instead
     }
     starting = false;
     paintCam();
@@ -603,20 +658,35 @@
   function stopCamera() {
     if (!stream) return;
     stream.getTracks().forEach(t => t.stop());
-    stream = null; video.srcObject = null;
+    stream = null; video.srcObject = null; torchOk = false;
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { stopCamera(); paintCam(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCamera();
+    else if (cam.open && cam.dataset.view === 'shoot') startCamera();
+    paintCam();
+  });
+
+  // The film advances by itself: clicks, a strip running past, then ready again.
+  function wind() {
+    winding = true;
+    const strip = $('camWind'); strip.classList.remove('on'); void strip.offsetWidth; strip.classList.add('on');
+    for (let i = 0; i < 7; i++) setTimeout(() => play('click'), 180 + i * 80);
+    setTimeout(() => {
+      winding = false; strip.classList.remove('on');
+      if (spent() && cam.open) show('end'); else paintCam();
+    }, 950);
+  }
 
   function fired(file) {
     store('roll-', stored('roll-') + 1); // the shot is spent the moment it is taken
-    wound = spent(); clicks = 0;
+    wind();
     start([{ file, edit: { ...blankEdit(), look: 'film' }, roll: true }]);
     paintRules();
   }
 
   // Keep exactly what the viewfinder showed.
   function grab() {
-    const vw = video.videoWidth, vh = video.videoHeight, box = video.clientWidth / video.clientHeight || 4 / 3;
+    const vw = video.videoWidth, vh = video.videoHeight, box = video.clientWidth / video.clientHeight || 3 / 4;
     if (!vw || !vh) return Promise.resolve(null);
     const w = Math.round(Math.min(vw, vh * box)), h = Math.round(w / box);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -624,19 +694,18 @@
     return new Promise(res => c.toBlob(res, 'image/jpeg', .95));
   }
 
-  let firing = false;
   $('shoot').onclick = async () => {
-    if (firing || spent() || !wound) return;
+    if (firing || winding || spent()) return;
     if (noLive) { wake(); $('shot').click(); return; }
     firing = true;
-    const track = stream && stream.getVideoTracks()[0];
+    const track = stream && stream.getVideoTracks()[0], lit = flashOn && torchOk && track;
     const torch = on => track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
-    if (flashOn && track) { await torch(true); await new Promise(r => setTimeout(r, 350)); }
+    if (lit) { await torch(true); await new Promise(r => setTimeout(r, 350)); }
     const shot = grab(); // the frame is copied right here
     play('shutter'); buzz(30);
     const flash = $('camFlash'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     const blob = await shot;
-    if (flashOn && track) torch(false);
+    if (lit) torch(false);
     if (blob) fired(new File([blob], `film-${Date.now()}.jpg`, { type: 'image/jpeg' }));
     firing = false;
   };
@@ -645,44 +714,28 @@
     if (!file || spent()) return;
     play('shutter'); fired(file);
   });
-  $('camPhone').onclick = () => { wake(); $('shot').click(); };
-  $('camLoad').onclick = () => { play('load'); startCamera(); };
+  $('camLoad').onclick = () => { play('load'); show('shoot'); startCamera(); };
   $('camMore').onclick = () => {
-    store('extra-', 1); wound = true; play('more'); buzz([20, 60, 20]);
-    paintRules();
-    if (!noLive) startCamera();
+    store('extra-', 1); play('more'); buzz([20, 60, 20]);
+    paintRules(); show('shoot'); startCamera();
   };
-  $('camFlashBtn').onclick = () => { flashOn = !flashOn; $('camFlashBtn').setAttribute('aria-pressed', String(flashOn)); play(flashOn ? 'charge' : 'click'); };
+  // Android can light the torch. iPhone web pages can't, so there Flash opens the phone's own camera.
+  $('camFlashBtn').onclick = () => {
+    if (!torchOk) { wake(); if (!winding && !spent()) $('shot').click(); return; }
+    flashOn = !flashOn; $('camFlashBtn').setAttribute('aria-pressed', String(flashOn)); play(flashOn ? 'charge' : 'click');
+  };
   $('camSound').setAttribute('aria-pressed', String(soundOn));
+  $('camSound').style.opacity = soundOn ? 1 : .4;
   $('camSound').onclick = () => {
-    soundOn = !soundOn; $('camSound').setAttribute('aria-pressed', String(soundOn));
+    soundOn = !soundOn; $('camSound').setAttribute('aria-pressed', String(soundOn)); $('camSound').style.opacity = soundOn ? 1 : .4;
     try { localStorage.setItem('cam-sound', soundOn ? 'on' : 'off'); } catch (e) {}
     play('click');
   };
-
-  // The wheel: drag it with a thumb, or tap it, to wind on to the next frame.
-  const wheel = $('camWheel');
-  let dragX = null, turned = 0, dragged = false, autoWind = 0;
-  function ratchet() {
-    if (wound) return;
-    clicks++; turned -= 10; wheel.style.backgroundPosition = turned + 'px 0';
-    play('click'); buzz(8);
-    if (clicks >= WIND_CLICKS) {
-      wound = true; clearInterval(autoWind); autoWind = 0;
-      play('charge'); paintCam();
-      if (!stream && !noLive) startCamera();
-    }
-  }
-  wheel.addEventListener('pointerdown', e => { dragX = e.clientX; dragged = false; wake(); wheel.setPointerCapture(e.pointerId); });
-  wheel.addEventListener('pointermove', e => {
-    if (dragX === null || Math.abs(e.clientX - dragX) < 14) return;
-    dragX = e.clientX; dragged = true; ratchet();
-  });
-  ['pointerup', 'pointercancel'].forEach(t => wheel.addEventListener(t, () => { dragX = null; }));
-  wheel.addEventListener('click', () => {
-    if (dragged) { dragged = false; return; }
-    if (!wound && !autoWind) autoWind = setInterval(ratchet, 90);
-  });
+  $('camSent').onclick = () => {
+    if (!count('error')) return;
+    jobs.forEach(j => { if (j.state === 'error') { j.state = 'waiting'; paintTile(j); } });
+    run();
+  };
 
   // The orange date in the corner, like the real thing.
   function dateStamp(canvas) {
@@ -952,7 +1005,7 @@
 
   function run() {
     if (!quiet) flow.dataset.state = 'sending';
-    else $('camSent').textContent = 'Sending…';
+    else { $('camSent').textContent = 'Sending…'; $('camSent').classList.remove('bad'); }
     if (!wakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {});
     update(); pump();
   }
@@ -1058,13 +1111,15 @@
       $('afterText').textContent = 'Check your signal, then try again. Your photos are still here.';
     }
     const film = jobs.filter(j => j.roll && j.state === 'done').length;
-    $('camSent').textContent = film ? `${photos(film)} sent to the couple ✓` : '';
+    const lost = jobs.filter(j => j.roll && j.state === 'error').length;
+    $('camSent').textContent = lost ? `${photos(lost)} didn’t send. Tap to retry` : film ? `${photos(film)} sent ✓` : '';
+    $('camSent').classList.toggle('bad', lost > 0);
     // One primary action: fix what failed, else add more.
     $('retry').hidden = !failed;
     $('more').classList.toggle('outline', failed > 0);
 
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-    if (quiet && !failed) { flow.dataset.state = 'choose'; return; }
+    if (quiet && (!failed || $('cam').open)) { flow.dataset.state = 'choose'; return; }
     quiet = true;
     flow.dataset.state = 'done';
     $('after').focus({ preventScroll: true });
