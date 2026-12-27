@@ -148,9 +148,63 @@
 
   .editor.no-edit .looks, .editor.no-edit .adjust, .editor.no-edit #edAll { opacity: .3; pointer-events: none; }
 
-  .roll { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px 24px; padding: clamp(20px, 4vw, 28px); }
-  .roll p { margin: 0; }
-  .roll .left { font: 300 34px/1.2 var(--font-display); margin: 8px 0 2px; }
+  /* ---------- The back of a disposable camera ---------- */
+  .cam-wrap { display: grid; gap: 10px; width: 100%; max-width: 440px; justify-self: center; }
+  .cam-wrap[hidden], .cam [hidden] { display: none; }
+  .cam {
+    --shell: color-mix(in srgb, var(--ink) 93%, var(--bg));
+    --shell-hi: color-mix(in srgb, var(--ink) 76%, var(--bg));
+    position: relative; margin-top: 18px; padding: 14px; border-radius: 18px; background: var(--shell); color: var(--bg);
+    box-shadow: inset 0 1px 0 var(--shell-hi), 0 22px 40px -18px rgba(20, 19, 17, .55);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .cam button { font-family: var(--font-display); color: inherit; cursor: pointer; }
+  .cam-shutter {
+    position: absolute; top: -17px; right: 30px; width: 78px; height: 22px; padding: 0; border: 0; border-radius: 10px 10px 2px 2px;
+    background: var(--shell-hi); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--bg) 35%, transparent);
+  }
+  .cam-shutter::after { content: ""; position: absolute; inset: -14px -12px -6px; } /* a bigger target */
+  .cam-shutter:active:not(:disabled), .cam-shutter.down { transform: translateY(6px); }
+  .cam-top { display: flex; align-items: center; gap: 14px; min-height: 30px; margin-bottom: 10px; }
+  .cam-chip { background: none; border: 1px solid var(--shell-hi); border-radius: 20px; padding: 7px 11px; font-size: 9px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+  .cam-chip[aria-pressed="true"] { background: var(--bg); border-color: var(--bg); color: var(--ink); }
+  .cam-ready { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 600 9px/1 var(--font-display); letter-spacing: .24em; text-transform: uppercase; }
+  .cam-ready i { width: 9px; height: 9px; border-radius: 50%; background: var(--shell-hi); }
+  .cam-ready.on i { background: #ff5a2a; box-shadow: 0 0 10px 2px rgba(255, 90, 42, .7); }
+  .cam-finder { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #0c0c0b; border: 7px solid #050505; box-shadow: 0 0 0 1px var(--shell-hi); }
+  .cam-finder video { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.18) saturate(.85) contrast(.95); }
+  .cam-finder::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 44px rgba(0, 0, 0, .55); }
+  .cam-screen { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; color: #f6f1e7; }
+  .cam-screen p { margin: 0; font-style: italic; font-size: 16px; }
+  .cam-screen strong { font: 300 24px/1.2 var(--font-display); }
+  .cam .cam-big { background: #f6f1e7; color: #171614; border: 0; border-radius: 30px; padding: 13px 22px; font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+  .cam .cam-big.more { background: #ffb02e; animation: cam-pulse 1.6s ease-in-out infinite; }
+  @keyframes cam-pulse { 50% { transform: scale(1.06); } }
+  .cam-flash { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+  .cam-flash.go { animation: cam-flash .5s ease-out; }
+  @keyframes cam-flash { 0%, 15% { opacity: 1; } 100% { opacity: 0; } }
+  .cam-label {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+    margin-top: 12px; padding: 12px 0 12px 12px; border-radius: 10px; background: var(--bg); color: var(--ink);
+  }
+  .cam-counter { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #f4efe3; color: #171614; border: 5px solid var(--shell); }
+  .cam-counter span { font: 600 21px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .cam-counter span.roll-in { animation: cam-count .35s var(--ease-cut); }
+  @keyframes cam-count { from { transform: translateY(-160%); } }
+  .cam-brand { min-width: 0; line-height: 1.25; }
+  .cam-brand b { display: block; font: 600 9px/1.6 var(--font-display); letter-spacing: .24em; text-transform: uppercase; }
+  .cam-brand span { display: block; font-style: italic; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cam-wheel {
+    width: 92px; height: 52px; margin-right: -22px; border-radius: 8px; cursor: grab; touch-action: none; border: 0; padding: 0;
+    background: repeating-linear-gradient(90deg, var(--shell) 0 5px, var(--shell-hi) 5px 8px, #000 8px 10px);
+    box-shadow: inset 10px 0 12px -6px #000, inset -10px 0 12px -6px #000;
+  }
+  .cam-wheel.wind { animation: cam-nudge 1s ease-in-out infinite; outline: 3px solid #ffb02e; outline-offset: 2px; }
+  @keyframes cam-nudge { 50% { transform: translateX(-4px); } }
+  .cam-hint { margin: 10px 2px 0; text-align: center; font: 600 10px/1.5 var(--font-display); letter-spacing: .22em; text-transform: uppercase; }
+  .cam-under { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+  .cam-under p { margin: 0; }
+  @media (prefers-reduced-motion: reduce) { .cam-flash.go, .cam-wheel.wind, .cam .cam-big.more { animation: none; } }
   .ed-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-right: auto; font-style: italic; font-size: 16px; }
   .ed-strip button.flag { box-shadow: inset 0 -4px 0 var(--ink); }
   .ed-foot { flex-wrap: wrap; gap: 8px 16px; }
@@ -184,14 +238,36 @@
   <section class="flow" id="flow" data-state="choose" aria-label="Add your photos">
     <input class="visually-hidden" id="files" type="file" accept="image/*" multiple>
 
-    <div class="roll panel-surface" id="roll" hidden>
+    <div class="cam-wrap" id="roll" hidden>
       <input class="visually-hidden" id="shot" type="file" accept="image/*" capture="environment">
-      <div>
-        <p class="label">Film roll</p>
-        <p class="left" id="rollLeft" aria-live="polite"></p>
-        <p class="note">No retakes, no editing. Each shot sends straight to the couple.</p>
+      <div class="cam" id="cam">
+        <button class="cam-shutter" id="shoot" type="button" aria-label="Take the picture"></button>
+        <div class="cam-top">
+          <button class="cam-chip" id="camFlashBtn" type="button" aria-pressed="false" hidden>Flash</button>
+          <button class="cam-chip" id="camSound" type="button" aria-pressed="true">Sound</button>
+          <span class="cam-ready" id="camReady"><i></i>Ready</span>
+        </div>
+        <div class="cam-finder">
+          <video id="camVideo" playsinline muted autoplay aria-label="Viewfinder"></video>
+          <div class="cam-screen" id="camScreen">
+            <strong id="camTitle">Your film roll</strong>
+            <p id="camText">No retakes. No peeking. Make each one count.</p>
+            <button class="cam-big" id="camLoad" type="button">Load the film</button>
+            <button class="cam-big more" id="camMore" type="button" hidden>One More Please!</button>
+          </div>
+          <div class="cam-flash" id="camFlash"></div>
+        </div>
+        <div class="cam-label">
+          <div class="cam-counter" aria-live="polite"><span id="rollLeft"></span></div>
+          <div class="cam-brand"><b id="camExp">Single use camera</b><span id="camNames"></span></div>
+          <button class="cam-wheel" id="camWheel" type="button" aria-label="Wind the film"></button>
+        </div>
+        <p class="cam-hint" id="camHint" aria-live="polite"></p>
       </div>
-      <button class="btn lg" id="shoot" type="button">Take a photo</button>
+      <div class="cam-under">
+        <button class="text-btn" id="camPhone" type="button">Dark in here? Use phone flash</button>
+        <p class="note" id="camSent" aria-live="polite"></p>
+      </div>
     </div>
     <p class="note" id="capNote" aria-live="polite" hidden></p>
 
@@ -425,15 +501,13 @@
   const stored = k => { try { return +localStorage.getItem(k + event) || 0; } catch (e) { return memory[k] || 0; } };
   const memory = {};
   const store = (k, v) => { memory[k] = v; try { localStorage.setItem(k + event, v); } catch (e) {} };
-  const shotsLeft = () => Math.max(0, rules.shots - stored('roll-'));
+  const shotsLeft = () => Math.max(0, rules.shots + stored('extra-') - stored('roll-'));
   // Room left for camera-roll uploads: what has sent, plus what is still in the queue.
   const capLeft = () => Math.max(0, rules.uploadCap - stored('cap-') - jobs.filter(j => !j.roll && j.state !== 'done').length);
 
   function paintRules() {
     $('roll').hidden = !rules.roll;
-    const left = shotsLeft();
-    $('rollLeft').textContent = !rules.shots ? 'Unlimited shots' : left ? `${left} ${left === 1 ? 'shot' : 'shots'} left` : 'Roll finished';
-    $('shoot').disabled = !!rules.shots && !left;
+    if (rules.roll) paintCam(); else stopCamera();
     const note = $('capNote'); note.hidden = !rules.uploadCap;
     if (rules.uploadCap) note.textContent = capLeft() ? `Pick your best: you can upload ${capLeft()} more from your camera roll.` : 'You’ve sent all your camera-roll picks. Thank you.';
   }
@@ -444,14 +518,180 @@
   });
   S.ready.then(s => document.dispatchEvent(new CustomEvent('site-painted', { detail: s })));
 
-  $('shoot').onclick = () => $('shot').click();
-  $('shot').addEventListener('change', e => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file || (rules.shots && !shotsLeft())) return;
+  // ----- Sound effects, made on the spot so there is nothing to download -----
+  let audio = null, soundOn = true;
+  try { soundOn = localStorage.getItem('cam-sound') !== 'off'; } catch (e) {}
+  function wake() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!soundOn || !Ctx) return;
+    if (!audio) audio = new Ctx();
+    if (audio.state === 'suspended') audio.resume();
+  }
+  function noise(at, length, freq, loud) {
+    const n = Math.ceil(audio.sampleRate * length), buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = audio.createBufferSource(), band = audio.createBiquadFilter(), gain = audio.createGain();
+    src.buffer = buf; band.type = 'bandpass'; band.frequency.value = freq; band.Q.value = .8; gain.gain.value = loud;
+    src.connect(band).connect(gain).connect(audio.destination); src.start(audio.currentTime + at);
+  }
+  function tone(at, length, from, to, loud) {
+    const o = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+    gain.gain.setValueAtTime(loud, t); gain.gain.exponentialRampToValueAtTime(.001, t + length);
+    o.connect(gain).connect(audio.destination); o.start(t); o.stop(t + length);
+  }
+  const SOUNDS = {
+    shutter: () => { noise(0, .05, 2600, 1); noise(.075, .09, 1100, .8); },
+    click: () => noise(0, .025, 3400, .5),
+    charge: () => tone(0, .7, 1800, 7200, .035),
+    load: () => { for (let i = 0; i < 9; i++) noise(i * .055, .03, 2000 + i * 120, .45); },
+    more: () => [660, 880, 1320].forEach((f, i) => tone(i * .09, .25, f, f, .12)),
+  };
+  function play(name) { wake(); if (soundOn && audio) SOUNDS[name](); }
+  const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+  // ----- The camera -----
+  const video = $('camVideo');
+  let stream = null, starting = false, noLive = false, wound = true, clicks = 0, flashOn = false;
+  const WIND_CLICKS = 5;
+  const spent = () => !!rules.shots && !shotsLeft();
+  const usable = () => !!stream || noLive;
+
+  function paintCam() {
+    const left = shotsLeft(), out = spent(), counter = $('rollLeft');
+    const text = !rules.shots ? '∞' : String(left);
+    if (counter.textContent !== text) {
+      counter.textContent = text;
+      counter.classList.remove('roll-in'); void counter.offsetWidth; counter.classList.add('roll-in');
+    }
+    counter.parentNode.setAttribute('aria-label', !rules.shots ? 'Unlimited shots' : `${left} ${left === 1 ? 'shot' : 'shots'} left`);
+    $('camExp').textContent = rules.shots ? `Single use · ${rules.shots} exp` : 'Single use camera';
+    $('camNames').textContent = $('eventTitle').textContent;
+    if (out) stopCamera();
+
+    const screen = $('camScreen'), more = out && !stored('extra-');
+    screen.hidden = !out && usable() && !noLive;
+    $('camLoad').hidden = out || usable();
+    $('camMore').hidden = !more;
+    $('camTitle').textContent = out ? (more ? 'End of the roll' : 'That’s a wrap') : noLive ? 'Ready when you are' : 'Your film roll';
+    $('camText').textContent = out ? (more ? 'Something too good to miss?' : 'Every shot is with the couple. Thank you.')
+      : noLive ? 'Press the button on top to shoot.' : 'No retakes. No peeking. Make each one count.';
+
+    const ready = !out && wound && usable();
+    $('camReady').classList.toggle('on', ready);
+    $('shoot').disabled = !ready;
+    $('camWheel').classList.toggle('wind', !wound && !out);
+    $('camHint').textContent = out ? '' : !usable() ? 'Load the film to start' : wound ? 'Press the button on top' : 'Wind the wheel →';
+    $('camPhone').hidden = out || noLive || !wound;
+  }
+
+  async function startCamera() {
+    if (stream || starting || spent()) return;
+    starting = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      const track = stream.getVideoTracks()[0], can = track.getCapabilities ? track.getCapabilities() : {};
+      $('camFlashBtn').hidden = !can.torch;
+    } catch (e) {
+      noLive = true; // blocked or unsupported: the shutter opens the phone's own camera instead
+    }
+    starting = false;
+    paintCam();
+  }
+  function stopCamera() {
+    if (!stream) return;
+    stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && stream) { stopCamera(); paintCam(); } });
+
+  function fired(file) {
     store('roll-', stored('roll-') + 1); // the shot is spent the moment it is taken
+    wound = spent(); clicks = 0;
     start([{ file, edit: { ...blankEdit(), look: 'film' }, roll: true }]);
     paintRules();
+  }
+
+  // Keep exactly what the viewfinder showed.
+  function grab() {
+    const vw = video.videoWidth, vh = video.videoHeight, box = video.clientWidth / video.clientHeight || 4 / 3;
+    if (!vw || !vh) return Promise.resolve(null);
+    const w = Math.round(Math.min(vw, vh * box)), h = Math.round(w / box);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', .95));
+  }
+
+  let firing = false;
+  $('shoot').onclick = async () => {
+    if (firing || spent() || !wound) return;
+    if (noLive) { wake(); $('shot').click(); return; }
+    firing = true;
+    const track = stream && stream.getVideoTracks()[0];
+    const torch = on => track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
+    if (flashOn && track) { await torch(true); await new Promise(r => setTimeout(r, 350)); }
+    const shot = grab(); // the frame is copied right here
+    play('shutter'); buzz(30);
+    const flash = $('camFlash'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    const blob = await shot;
+    if (flashOn && track) torch(false);
+    if (blob) fired(new File([blob], `film-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+    firing = false;
+  };
+  $('shot').addEventListener('change', e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file || spent()) return;
+    play('shutter'); fired(file);
   });
+  $('camPhone').onclick = () => { wake(); $('shot').click(); };
+  $('camLoad').onclick = () => { play('load'); startCamera(); };
+  $('camMore').onclick = () => {
+    store('extra-', 1); wound = true; play('more'); buzz([20, 60, 20]);
+    paintRules();
+    if (!noLive) startCamera();
+  };
+  $('camFlashBtn').onclick = () => { flashOn = !flashOn; $('camFlashBtn').setAttribute('aria-pressed', String(flashOn)); play(flashOn ? 'charge' : 'click'); };
+  $('camSound').setAttribute('aria-pressed', String(soundOn));
+  $('camSound').onclick = () => {
+    soundOn = !soundOn; $('camSound').setAttribute('aria-pressed', String(soundOn));
+    try { localStorage.setItem('cam-sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    play('click');
+  };
+
+  // The wheel: drag it with a thumb, or tap it, to wind on to the next frame.
+  const wheel = $('camWheel');
+  let dragX = null, turned = 0, dragged = false, autoWind = 0;
+  function ratchet() {
+    if (wound) return;
+    clicks++; turned -= 10; wheel.style.backgroundPosition = turned + 'px 0';
+    play('click'); buzz(8);
+    if (clicks >= WIND_CLICKS) {
+      wound = true; clearInterval(autoWind); autoWind = 0;
+      play('charge'); paintCam();
+      if (!stream && !noLive) startCamera();
+    }
+  }
+  wheel.addEventListener('pointerdown', e => { dragX = e.clientX; dragged = false; wake(); wheel.setPointerCapture(e.pointerId); });
+  wheel.addEventListener('pointermove', e => {
+    if (dragX === null || Math.abs(e.clientX - dragX) < 14) return;
+    dragX = e.clientX; dragged = true; ratchet();
+  });
+  ['pointerup', 'pointercancel'].forEach(t => wheel.addEventListener(t, () => { dragX = null; }));
+  wheel.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }
+    if (!wound && !autoWind) autoWind = setInterval(ratchet, 90);
+  });
+
+  // The orange date in the corner, like the real thing.
+  function dateStamp(canvas) {
+    const x = canvas.getContext('2d'), size = Math.round(Math.min(canvas.width, canvas.height) * .045), d = new Date();
+    const two = n => String(n).padStart(2, '0');
+    x.font = `600 ${size}px "Courier New", monospace`; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#ff9a2e'; x.shadowColor = 'rgba(255, 90, 0, .8)'; x.shadowBlur = size * .35;
+    x.fillText(`${two(d.getMonth() + 1)} ${two(d.getDate())} '${two(d.getFullYear() % 100)}`, canvas.width - size * 1.2, canvas.height - size * 1.1);
+  }
 
   // ================= Quality check =================
   // Sharpness (variance of edges), brightness, and a 64-bit fingerprint for near-identical shots.
@@ -484,6 +724,7 @@
   const looksBad = q => !!q && (q.s < 45 || q.l < 35);
 
   function openEditor(fileList) {
+    stopCamera(); paintRules();
     let files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
     if (!files.length) return;
     if (rules.uploadCap) {
@@ -686,7 +927,7 @@
 
   // ================= Queue =================
   const jobs = [];
-  let active = 0, wakeLock = null;
+  let active = 0, wakeLock = null, quiet = true;
   const count = state => jobs.filter(j => j.state === state).length;
   const busy = () => active > 0 || count('waiting') > 0;
 
@@ -699,16 +940,19 @@
       if (p.small) { paint(job.tile.firstChild, p.small, job.edit, 240); job.thumbed = true; }
       jobs.push(job); paintTile(job);
     });
+    if (items.some(p => !p.roll)) quiet = false;
     run(); paintRules();
   }
 
   function retry() {
+    quiet = false;
     jobs.forEach(j => { if (j.state === 'error') { j.state = 'waiting'; paintTile(j); } });
     run();
   }
 
   function run() {
-    flow.dataset.state = 'sending';
+    if (!quiet) flow.dataset.state = 'sending';
+    else $('camSent').textContent = 'Sending…';
     if (!wakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {});
     update(); pump();
   }
@@ -763,6 +1007,7 @@
       if (!job.thumbed) { job.thumbed = true; paint(job.tile.firstChild, img, job.edit, 240); }
       const meta = Object.assign(analyze(img), job.roll ? { r: 1 } : {});
       const full = paint(document.createElement('canvas'), img, job.edit, C.MAX_EDGE);
+      if (job.roll) dateStamp(full);
       const blob = await new Promise(res => full.toBlob(res, 'image/jpeg', C.JPEG_QUALITY));
       full.width = full.height = 0; // hand the memory back straight away
       if (blob) return { meta, data: await toBase64(blob), mimeType: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
@@ -812,11 +1057,15 @@
       $('afterTitle').textContent = 'That didn’t go through.';
       $('afterText').textContent = 'Check your signal, then try again. Your photos are still here.';
     }
+    const film = jobs.filter(j => j.roll && j.state === 'done').length;
+    $('camSent').textContent = film ? `${photos(film)} sent to the couple ✓` : '';
     // One primary action: fix what failed, else add more.
     $('retry').hidden = !failed;
     $('more').classList.toggle('outline', failed > 0);
 
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    if (quiet && !failed) { flow.dataset.state = 'choose'; return; }
+    quiet = true;
     flow.dataset.state = 'done';
     $('after').focus({ preventScroll: true });
     $('after').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
