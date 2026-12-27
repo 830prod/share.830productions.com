@@ -50,7 +50,11 @@ function doPost(e) {
   try {
     // The site sends JSON as text/plain to avoid a CORS preflight.
     const body = JSON.parse(e.postData.contents);
-    if (body.action) return json_(admin_(body));
+    if (body.action) {
+      const result = admin_(body);
+      if (body.event) CacheService.getScriptCache().remove('ev_' + body.event); // show admin changes at once
+      return json_(result);
+    }
     return json_(savePhoto_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -140,11 +144,16 @@ function publicSettings_(slug) {
   }
   const out = { ok: true, global: base.global || {}, pages: base.pages || {}, event: null };
   if (slug && /^[a-z0-9][a-z0-9-]{1,60}$/.test(slug)) {
+    // Looking a wedding up in Drive is the slow part, so keep the answer for two minutes.
+    const saved = cache.get('ev_' + slug);
+    if (saved) { out.event = JSON.parse(saved); return out; }
     const it = DriveApp.getFolderById(PARENT_FOLDER_ID).getFoldersByName(slug);
     if (it.hasNext()) {
       const f = it.next();
       out.event = Object.assign({ title: titleFor_(f, slug) }, readJson_(f, EVENT_FILE) || {});
       out.event.title = titleFor_(f, slug);
+      const text = JSON.stringify(out.event);
+      if (text.length < 95000) cache.put('ev_' + slug, text, 120);
     }
   }
   return out;

@@ -87,7 +87,7 @@ Your links:
 
 Set per wedding (admin → the wedding → **Film roll & limits**):
 
-- **Film roll camera**: opening the upload page takes over the screen with a film camera in the wedding's colors: live viewfinder, one big shutter button, automatic winding, sounds, film look and date stamp. Works held upright or sideways. 15 / 24 / 36 / unlimited shots, sent immediately with no retakes. At the end of the roll each phone gets one extra "One More Please!" shot. Guests can close it and upload from their photos instead. If the live camera is blocked, or for a flash on iPhone, the phone's own camera opens.
+- **Film roll camera**: opening the upload page takes over the screen with a film camera in the wedding's colors: live viewfinder, one big shutter button, automatic winding, sounds, a choice of five films and a date stamp. Works held upright or sideways. 15 / 24 / 36 / unlimited shots, sent immediately with no retakes. At the end of the roll each phone gets one extra "One More Please!" shot. The camera can’t be closed until the roll is finished, so camera-roll uploading opens up afterwards (an unlimited roll can be closed any time). A web page cannot lock the phone itself: guests can still leave the browser. If the live camera is blocked, or for a flash on iPhone, the phone's own camera opens.
 - **Camera-roll cap**: "Best 5/10/15/25" per guest.
 - Both limits are counted on the guest's phone, so they are soft: another browser starts a fresh count.
 

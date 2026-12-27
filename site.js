@@ -252,13 +252,17 @@ window.Site = (() => {
   // Colors from cache before first paint
   if (pageKey && pageKey !== 'studio' && pageKey !== 'admin') paintTheme(root, themeFor(settings, pageKey));
 
+  // Ask for the live settings straight away, without waiting for the page to finish building.
+  const live = !C.SCRIPT_URL || /^PASTE/.test(C.SCRIPT_URL) ? null
+    : fetch(`${C.SCRIPT_URL}?action=settings&event=${encodeURIComponent(event)}&t=${Math.floor(Date.now() / 20000)}`).then(r => r.json());
+  if (live) live.catch(() => {});
+
   const ready = new Promise(resolve => {
     const go = () => {
       if (!checkShortcut()) return resolve(settings);
       paintAll(settings);
-      if (!C.SCRIPT_URL || /^PASTE/.test(C.SCRIPT_URL)) return resolve(settings);
-      fetch(`${C.SCRIPT_URL}?action=settings&event=${encodeURIComponent(event)}&t=${Math.floor(Date.now() / 20000)}`)
-        .then(r => r.json())
+      if (!live) return resolve(settings);
+      live
         .then(d => {
           if (d && d.ok && !locked) {
             settings = { global: d.global || {}, pages: d.pages || {}, event: d.event || null };

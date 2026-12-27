@@ -189,7 +189,7 @@
       <section class="card" data-scope="event:${esc(e.slug)}">
         <h2>Film roll &amp; limits</h2><p class="sub2">A built-in camera with a set number of shots, and an optional cap on camera-roll uploads. Both count per guest’s phone.</p>
         <label class="switch"><input type="checkbox" data-ev="roll" ${s.roll ? 'checked' : ''}><span class="tr"></span><b>Film roll camera</b></label>
-        <p class="hint">The page opens a full-screen film camera in this wedding’s colors: one big button, winds itself, sounds and a date stamp. No retakes, no editing. When the roll runs out they get one “One More Please!” shot.</p>
+        <p class="hint">The page opens a full-screen film camera in this wedding’s colors: one big button, winds itself, sounds and a date stamp. No retakes, no editing. Guests can’t close it until the roll is finished (unlimited rolls can be closed). Then they get one “One More Please!” shot.</p>
         <div class="grid two" style="margin-top:18px">
           <div><label class="lbl" for="e_shots">Shots per roll</label><select class="sel" id="e_shots" data-ev="shots">${[[15, '15'], [24, '24'], [36, '36'], [0, 'Unlimited']].map(o => `<option value="${o[0]}"${+s.shots === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>
           <div><label class="lbl" for="e_cap">Camera-roll uploads per guest</label><select class="sel" id="e_cap" data-ev="uploadCap">${[[0, 'No limit'], [5, 'Best 5'], [10, 'Best 10'], [15, 'Best 15'], [25, 'Best 25']].map(o => `<option value="${o[0]}"${+s.uploadCap === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>

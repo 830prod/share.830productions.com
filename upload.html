@@ -9,9 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Share your photos</title>
 <link rel="icon" id="favicon" href="assets/reel.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="styles.css">
 <script src="config.js"></script>
 <script src="site.js"></script>
@@ -178,6 +180,7 @@
   }
   .fc button { font-family: var(--font-display); cursor: pointer; }
   .fc-view { display: none; height: 100%; }
+  .fc:not([data-view="start"]) .a2hs { display: none; }
   .fc[data-view="start"] .fc-view.start, .fc[data-view="end"] .fc-view.end {
     display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; overflow-y: auto; text-align: center;
     padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
@@ -212,7 +215,7 @@
   .fc-status.bad { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
   /* The film strip that runs past as the camera winds itself on */
   .fc-wind { position: absolute; left: 0; right: 0; bottom: 0; height: 0; overflow: hidden; background: repeating-linear-gradient(90deg, var(--bg) 0 12px, var(--ink) 12px 26px); transition: height .15s; }
-  .fc-wind.on { height: 14px; animation: fc-wind .9s steps(12); }
+  .fc-wind.on { height: 14px; animation: fc-wind .6s steps(12); }
   @keyframes fc-wind { to { background-position: -312px 0; } }
 
   .fc-ctl { grid-area: ctl; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; gap: 10px; }
@@ -222,6 +225,11 @@
   .fc-side { display: grid; justify-items: center; gap: 5px; border: 0; background: none; color: var(--ink); font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
   .fc-side i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--film-line); background: var(--bg); font-style: normal; font-size: 22px; }
   .fc-side[aria-pressed="true"] i { background: var(--accent); color: var(--on-accent); }
+  .fc-side b { font-weight: 600; white-space: nowrap; letter-spacing: .1em; }
+  #camFilm span { margin: 9px 0; }
+  .fc-films { position: absolute; top: 10px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .fc-films button { padding: 10px 14px; border: 1px solid var(--film-line); border-radius: 30px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+  .fc-films button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .fc-stripes { width: 46px; height: 34px; border-radius: 6px; background: linear-gradient(var(--accent) 0 33%, var(--film-soft) 33% 66%, var(--bg) 66%); border: 2px solid var(--ink); }
 
   /* Held sideways, like a real camera: shutter under the right thumb */
@@ -386,13 +394,14 @@
       <video id="camVideo" playsinline muted autoplay aria-label="Viewfinder"></video>
       <p id="camOff" hidden>Press the big button to open your camera.</p>
       <button class="fc-status" id="camSent" type="button" aria-live="polite"></button>
+      <div class="fc-films" id="camFilms" role="group" aria-label="Choose your film" hidden></div>
       <div class="fc-wind" id="camWind"></div>
       <div class="fc-flash" id="camFlash"></div>
     </div>
     <div class="fc-ctl">
       <button class="fc-side" id="camFlashBtn" type="button" aria-pressed="false"><i>&#9889;&#65038;</i>Flash</button>
       <button class="fc-shutter" id="shoot" type="button" aria-label="Take the picture"></button>
-      <span class="fc-stripes" aria-hidden="true"></span>
+      <button class="fc-side" id="camFilm" type="button" aria-expanded="false" aria-controls="camFilms"><span class="fc-stripes" aria-hidden="true"></span><b id="camFilmName"></b></button>
     </div>
   </div>
 
@@ -452,6 +461,15 @@
     { key: 'noir',   name: 'Noir',    b: -.04, c: .35,  s: -1,   w: 0,   f: 0,   v: .45 },
   ];
   const LOOK = Object.fromEntries(LOOKS.map(l => [l.key, l]));
+  // The camera's films. Playful nods to famous ones, with their own names. css = what the viewfinder shows.
+  const FILMS = [
+    { key: 'kodiak',  name: 'Kodiak Gold', b: .03, c: .08,  s: .18,  w: .6,  f: .05, v: .18, css: 'sepia(.28) saturate(1.3) contrast(1.05)' },
+    { key: 'polaroyd', name: 'Polaroyd',   b: .05, c: -.15, s: -.18, w: .2,  f: .45, v: .25, css: 'sepia(.2) saturate(.8) contrast(.85) brightness(1.1)' },
+    { key: 'fujisan', name: 'Fujisan 400', b: .01, c: .08,  s: .12,  w: -.3, f: .08, v: .15, css: 'saturate(1.1) contrast(1.08) hue-rotate(-6deg)' },
+    { key: 'canyon',  name: 'Canyon AE',   b: .02, c: -.05, s: -.1,  w: .3,  f: .22, v: .2,  css: 'sepia(.22) saturate(.9) contrast(.94)' },
+    { key: 'leika',   name: 'Leika Noir',  b: 0,   c: .22,  s: -1,   w: 0,   f: 0,   v: .3,  css: 'grayscale(1) contrast(1.2)' },
+  ];
+  FILMS.forEach(f => { LOOK[f.key] = f; });
   const blankEdit = () => ({ look: 'none', light: 0, contrast: 0, warmth: 0, rot: 0 });
 
   function gradeFor(edit) {
@@ -598,6 +616,9 @@
   const cam = $('cam'), video = $('camVideo');
   let stream = null, starting = false, noLive = false, winding = false, firing = false, flashOn = false, torchOk = false, offered = false;
   const spent = () => !!rules.shots && !shotsLeft();
+  // While there is film left, the camera is the whole page: no close button, no way back to the upload screen.
+  // An unlimited roll never runs out, so it keeps its exits.
+  const locked = () => window.self === window.top && rules.roll && rules.shots > 0 && !spent() && !flow.hidden;
   const show = view => { cam.dataset.view = view; if (view !== 'shoot') stopCamera(); paintCam(); };
 
   function paintCam() {
@@ -618,6 +639,8 @@
     $('shoot').disabled = out || winding || (!stream && !noLive);
     $('camOff').hidden = !noLive;
     video.hidden = noLive;
+    cam.querySelector('.fc-view.start [data-close]').hidden = locked();
+    cam.querySelector('.fc-view.shoot [data-close]').style.visibility = locked() ? 'hidden' : '';
   }
 
   function openCamera() {
@@ -625,10 +648,15 @@
     offered = true;
     $('camName').value = who.value;
     cam.showModal();
+    const invite = document.querySelector('.a2hs'); // keep the Home Screen invite reachable
+    if (invite) cam.append(invite);
     document.documentElement.style.overflow = 'hidden';
     show(spent() ? 'end' : 'start');
   }
+  cam.addEventListener('cancel', e => { if (locked()) e.preventDefault(); }); // Escape, or Android's back gesture
   cam.addEventListener('close', () => {
+    if (locked()) { cam.showModal(); return; } // some browsers close it anyway
+    const invite = cam.querySelector('.a2hs'); if (invite) document.body.append(invite);
     document.documentElement.style.overflow = '';
     stopCamera(); paintRules();
     if (jobs.length && !busy() && count('error')) { quiet = false; finish(); }
@@ -641,7 +669,7 @@
     if (stream || starting || noLive || spent()) return;
     starting = true;
     try {
-      const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
       if (!cam.open || cam.dataset.view !== 'shoot') got.getTracks().forEach(t => t.stop()); // closed while asking
       else {
         stream = got; video.srcObject = stream;
@@ -666,21 +694,40 @@
     paintCam();
   });
 
+  // ----- Choosing a film -----
+  let film = FILMS[0];
+  try { film = FILMS.find(f => f.key === localStorage.getItem('cam-film')) || film; } catch (e) {}
+  function loadFilm(f) {
+    film = f; video.style.filter = f.css;
+    $('camFilmName').textContent = f.name;
+    [...$('camFilms').children].forEach(b => b.setAttribute('aria-pressed', String(b.textContent === f.name)));
+    try { localStorage.setItem('cam-film', f.key); } catch (e) {}
+  }
+  const filmMenu = open => { $('camFilms').hidden = !open; $('camFilm').setAttribute('aria-expanded', String(open)); };
+  FILMS.forEach(f => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = f.name;
+    b.onclick = () => { loadFilm(f); filmMenu(false); play('click'); };
+    $('camFilms').append(b);
+  });
+  loadFilm(film);
+  $('camFilm').onclick = () => { filmMenu($('camFilms').hidden); play('click'); };
+
   // The film advances by itself: clicks, a strip running past, then ready again.
   function wind() {
     winding = true;
     const strip = $('camWind'); strip.classList.remove('on'); void strip.offsetWidth; strip.classList.add('on');
-    for (let i = 0; i < 7; i++) setTimeout(() => play('click'), 180 + i * 80);
+    for (let i = 0; i < 7; i++) setTimeout(() => play('click'), 100 + i * 60);
     setTimeout(() => {
       winding = false; strip.classList.remove('on');
       if (spent() && cam.open) show('end'); else paintCam();
-    }, 950);
+    }, 600);
   }
 
   function fired(file) {
     store('roll-', stored('roll-') + 1); // the shot is spent the moment it is taken
     wind();
-    start([{ file, edit: { ...blankEdit(), look: 'film' }, roll: true }]);
+    start([{ file, edit: { ...blankEdit(), look: film.key }, roll: true }]);
     paintRules();
   }
 
@@ -696,6 +743,7 @@
 
   $('shoot').onclick = async () => {
     if (firing || winding || spent()) return;
+    filmMenu(false);
     if (noLive) { wake(); $('shot').click(); return; }
     firing = true;
     const track = stream && stream.getVideoTracks()[0], lit = flashOn && torchOk && track;
@@ -976,7 +1024,7 @@
   const dragging = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { if (dragging(e) && !editor.open) { e.preventDefault(); drop.classList.add('over'); } }));
   ['dragleave', 'drop'].forEach(t => addEventListener(t, () => drop.classList.remove('over')));
-  addEventListener('drop', e => { if (dragging(e) && !editor.open) { e.preventDefault(); openEditor(e.dataTransfer.files); } });
+  addEventListener('drop', e => { if (dragging(e) && !editor.open && !$('cam').open) { e.preventDefault(); openEditor(e.dataTransfer.files); } });
 
   // ================= Queue =================
   const jobs = [];
