@@ -83,6 +83,12 @@ Your links:
 - A live preview on the right shows unsaved changes. **Save changes** writes small JSON files into Drive (`_site-settings.json` in the parent folder, `_event.json` in each event folder). Guests see changes within about a minute.
 - **Tools & backup** downloads or restores everything as one file.
 
+## Master override
+
+Admin → **Master override** browses the site's Drive folder and deletes any folder or file in it, or everything at once. It only reaches the site's folder, not the rest of your Drive. Deletions go to the Drive trash (restorable for 30 days).
+
+It is off until you add a **script property** named `MASTER_PASSWORD` in Apps Script (Project Settings → Script properties), different from the admin password, and redeploy. Don't put it in the code: this repository is public.
+
 ## Film roll, limits and Highlights
 
 Set per wedding (admin → the wedding → **Film roll & limits**):

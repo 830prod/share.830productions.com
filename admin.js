@@ -100,7 +100,8 @@
       <button class="nav-item" data-nav="new" style="color:var(--a-ink);margin-top:4px"${cur('new')}><span class="t">+ New wedding</span></button>
       <h3>Site</h3>
       <button class="nav-item" data-nav="site"${cur('site')}><span class="t">Brand &amp; footer</span>${globalDirty() ? '<span class="dot"></span>' : ''}</button>
-      <button class="nav-item" data-nav="tools"${cur('tools')}><span class="t">Tools &amp; backup</span></button>`;
+      <button class="nav-item" data-nav="tools"${cur('tools')}><span class="t">Tools &amp; backup</span></button>
+      <button class="nav-item" data-nav="drive"${cur('drive')}><span class="t">Master override</span></button>`;
   }
   const pageDirty = key => { try { return JSON.stringify(JSON.parse(snap.site).pages[key]) !== JSON.stringify(data.pages[key]); } catch (e) { return false; } };
   const globalDirty = () => { try { return JSON.stringify(JSON.parse(snap.site).global) !== JSON.stringify(data.global); } catch (e) { return false; } };
@@ -108,7 +109,7 @@
   // ---------- Panes ----------
   function renderPane() {
     const el = $('#pane');
-    const fn = { overview, page: pagePane, wedding: weddingPane, post: postPane, new: newPane, site: sitePane, tools: toolsPane }[view.type];
+    const fn = { overview, page: pagePane, wedding: weddingPane, post: postPane, new: newPane, site: sitePane, tools: toolsPane, drive: drivePane }[view.type];
     el.innerHTML = `<div class="pane-inner">${fn()}</div>`;
     el.scrollTop = 0; window.scrollTo({ top: 0 });
   }
@@ -336,6 +337,59 @@
         <ol class="steps-l"><li>Open the project at script.google.com.</li><li>Project Settings (gear) → Script properties.</li><li>Edit <span class="code" style="padding:2px 6px">ADMIN_PASSWORD</span>, then Deploy → Manage deployments → New version.</li></ol></section>`;
   }
 
+  // ---------- Master override ----------
+  let master = '';               // kept in memory only, so closing the tab locks it again
+  let drive = null;              // the folder on screen: { path, items, more }
+
+  function drivePane() {
+    const head = '<div class="head"><div><h1>Master override</h1><p class="sub">Delete any folder or file in the site’s Drive folder, including every wedding and photo. Deleted things sit in the Drive trash for 30 days.</p></div></div>';
+    if (!drive) return `${head}<section class="card"><h2>Unlock</h2><p class="sub2">Enter the master password. It is the MASTER_PASSWORD script property in your Apps Script project.</p>
+      <form id="masterForm" class="row"><input class="in" id="masterPw" type="password" autocomplete="off" aria-label="Master password" style="max-width:280px"><button class="btn-a sm" type="submit">Unlock</button></form></section>`;
+    const crumbs = [{ id: '', name: 'Site folder' }, ...drive.path].map(c => `<button type="button" class="btn-a ghost sm" data-act="drive-open" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join(' › ');
+    return `${head}<section class="card"><div class="row" style="flex-wrap:wrap">${crumbs}</div>
+      <div class="list" style="margin-top:12px">${drive.items.map((it, i) => `<div class="li">
+        <input type="checkbox" data-pick="${i}" aria-label="Select ${esc(it.name)}">
+        <div><b>${it.folder ? '📁 ' : ''}${esc(it.name)}</b><small>${it.folder ? 'Folder and everything in it' : `${(it.size / 1048576).toFixed(1)} MB`}</small></div>
+        ${it.folder ? `<button type="button" class="btn-a ghost sm" data-act="drive-open" data-id="${esc(it.id)}">Open</button>` : '<span></span>'}</div>`).join('') || '<p class="hint">Nothing in here.</p>'}</div>
+      ${drive.more ? '<p class="hint">Only the first 500 are shown. Delete some to see the rest.</p>' : ''}
+      <div class="row" style="margin-top:16px;flex-wrap:wrap">
+        <button class="btn-a ghost sm" data-act="drive-all" type="button">Select all</button>
+        <button class="btn-a danger sm" data-act="drive-delete" type="button">Delete selected…</button></div></section>
+      <section class="card"><h2>Delete everything</h2><p class="sub2">Every wedding, every photo and all saved settings.</p>
+        <button class="btn-a danger sm" data-act="drive-nuke" type="button">Delete everything…</button></section>`;
+  }
+
+  async function openFolder(id) {
+    try {
+      drive = await post('drive-list', { master, folder: id || '' });
+      if (view.type === 'drive') renderPane();
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function driveDelete(all) {
+    const items = all ? [] : [...document.querySelectorAll('[data-pick]:checked')].map(c => drive.items[+c.dataset.pick]);
+    if (!all && !items.length) return toast('Tick what you want to delete first.', true);
+    if (isDirty()) return toast('Save or discard your other changes first.', true);
+    const word = all ? 'DELETE EVERYTHING' : 'DELETE';
+    const what = all ? 'EVERY wedding, photo and setting on the site' : `${items.length} item${items.length === 1 ? '' : 's'} (${items.slice(0, 5).map(i => i.name).join(', ')}${items.length > 5 ? '…' : ''})`;
+    const typed = prompt(`This moves ${what} to the Drive trash. You can restore it from the trash for 30 days.\n\nType ${word} to confirm.`);
+    if (typed === null) return;
+    if (typed.trim() !== word) return toast('That didn’t match, so nothing was deleted.', true);
+    try {
+      const r = await post('drive-delete', { master, all, items: items.map(i => ({ id: i.id, folder: i.folder })) });
+      const here = all || !drive.path.length ? '' : drive.path[drive.path.length - 1].id;
+      await load(true);
+      Object.keys(stats).forEach(k => delete stats[k]);
+      await openFolder(here);
+      toast(r.failed ? `${r.deleted} deleted, ${r.failed} could not be (someone else may own them).` : `${r.deleted} moved to the Drive trash.`, !!r.failed);
+    } catch (err) { toast(err.message, true); }
+  }
+
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'masterForm') return;
+    e.preventDefault(); master = $('#masterPw').value; if (master) openFolder('');
+  });
+
   // ---------- Preview ----------
   function renderPvBar() {
     $('#pvPages').innerHTML = PAGES.map(p => `<button type="button" data-pvp="${p.key}" aria-pressed="${pv.page === p.key}">${p.name.replace('Table card', 'Card')}</button>`).join('');
@@ -369,7 +423,7 @@
   function syncPreviewToView() {
     if (view.type === 'page') pv.page = view.key;
     else if (view.type === 'wedding') { pv.event = view.key; if (pv.page !== 'upload' && pv.page !== 'gallery' && pv.page !== 'card') pv.page = 'upload'; }
-    else if (view.type === 'site' || view.type === 'overview' || view.type === 'tools') { /* keep whatever is showing */ }
+    else if (view.type === 'site' || view.type === 'overview' || view.type === 'tools' || view.type === 'drive') { /* keep whatever is showing */ }
     if (!pv.event && data.events[0]) pv.event = data.events[0].slug;
     renderPvBar(); loadPreview();
   }
@@ -429,6 +483,10 @@
     else if (act === 'dl-hint') toast('In Drive, open the folder menu (⋮ or right-click) → Download. Drive zips it for you.');
     else if (act === 'copy-drive') { navigator.clipboard.writeText(stats[view.key].url).then(() => toast('Link copied.')); }
     else if (act === 'delete-event') deleteEvent(view.key);
+    else if (act === 'drive-open') openFolder(a.dataset.id);
+    else if (act === 'drive-all') { const boxes = [...document.querySelectorAll('[data-pick]')], on = boxes.some(c => !c.checked); boxes.forEach(c => { c.checked = on; }); }
+    else if (act === 'drive-delete') driveDelete(false);
+    else if (act === 'drive-nuke') driveDelete(true);
     else if (act === 'copy-album') { const u = albumUrl(a.dataset.slug || view.key); navigator.clipboard.writeText(u).then(() => toast('Album link copied. Send it to the couple.')); }
     else if (act === 'album-create') albumAction(view.key, {}, 'Album link created.');
     else if (act === 'album-rotate') { if (confirm('Make a new link? The old one stops working right away, so send the couple the new one.')) albumAction(view.key, { rotate: true }, 'New link made. The old one no longer works.'); }

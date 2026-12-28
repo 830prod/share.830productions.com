@@ -21,6 +21,11 @@
  *   Name: ADMIN_PASSWORD     Value: your password
  *   Then redeploy: Deploy → Manage deployments → Edit → Version: New version.
  *
+ * MASTER PASSWORD (for the admin's "Master override", which can delete anything in the site's folder)
+ *   There is no default: the override stays off until you add a script property
+ *   Name: MASTER_PASSWORD    Value: a password that is not the admin password.
+ *   Do not type it into this file, because this file is public.
+ *
  * Deploy: Deploy → New deployment → Web app
  *   Execute as: Me      Who has access: Anyone
  * Copy the /exec URL into config.js on the website.
@@ -233,6 +238,12 @@ function admin_(b) {
       if (b.title) f.setDescription(String(b.title).slice(0, 200));
       return { ok: true, event: slug };
     }
+    case 'drive-list':
+      checkMaster_(b.master);
+      return driveList_(parent, b.folder);
+    case 'drive-delete':
+      checkMaster_(b.master);
+      return driveDelete_(parent, b);
     default:
       throw new Error('Unknown action.');
   }
@@ -242,6 +253,81 @@ function checkAdmin_(pw) {
   // The ADMIN_PASSWORD script property wins if you set one; otherwise the default below is used.
   const stored = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD') || DEFAULT_ADMIN_PASSWORD;
   if (String(pw || '') !== stored) { Utilities.sleep(800); throw new Error('That password is not right.'); }
+}
+
+// ---------- Master override: browse and delete anything inside the site's folder ----------
+function checkMaster_(pw) {
+  const props = PropertiesService.getScriptProperties();
+  const stored = props.getProperty('MASTER_PASSWORD');
+  if (!stored) throw new Error('Master override is off. Add a MASTER_PASSWORD script property in Apps Script first.');
+  if (stored === (props.getProperty('ADMIN_PASSWORD') || DEFAULT_ADMIN_PASSWORD)) throw new Error('MASTER_PASSWORD must be different from the admin password.');
+  if (String(pw || '') !== stored) { Utilities.sleep(1500); throw new Error('That master password is not right.'); }
+}
+
+// The folders from the site's folder down to this item, or null if it lives anywhere else in your Drive.
+function chain_(item, rootId, depth) {
+  if (depth > 8) return null;
+  const parents = item.getParents();
+  while (parents.hasNext()) {
+    const p = parents.next();
+    if (p.getId() === rootId) return [];
+    const above = chain_(p, rootId, depth + 1);
+    if (above) return above.concat([{ id: p.getId(), name: p.getName() }]);
+  }
+  return null;
+}
+
+function driveList_(root, folderId) {
+  let folder = root, path = [];
+  if (folderId && folderId !== root.getId()) {
+    folder = DriveApp.getFolderById(String(folderId));
+    const above = chain_(folder, root.getId(), 0);
+    if (!above) throw new Error('That folder is not part of this site.');
+    path = above.concat([{ id: folder.getId(), name: folder.getName() }]);
+  }
+  const items = [];
+  let more = false;
+  const folders = folder.getFolders();
+  while (folders.hasNext()) {
+    const f = folders.next();
+    items.push({ id: f.getId(), name: f.getName(), folder: true });
+  }
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    if (items.length >= 500) { more = true; break; }
+    const f = files.next();
+    items.push({ id: f.getId(), name: f.getName(), folder: false, size: f.getSize() });
+  }
+  return { ok: true, path: path, items: items, more: more };
+}
+
+function driveDelete_(root, b) {
+  // Everything goes to the Drive trash, where it can be restored for 30 days.
+  const targets = [], slugs = {};
+  if (b.all === true) {
+    const folders = root.getFolders();
+    while (folders.hasNext()) { const f = folders.next(); slugs[f.getName()] = 1; targets.push(f); }
+    const files = root.getFiles();
+    while (files.hasNext()) targets.push(files.next());
+  } else {
+    (Array.isArray(b.items) ? b.items : []).slice(0, 500).forEach(function (it) {
+      const item = it.folder ? DriveApp.getFolderById(String(it.id)) : DriveApp.getFileById(String(it.id));
+      // Checked here, not trusted from the page: nothing outside the site's folder, and never the folder itself.
+      const above = item.getId() === root.getId() ? null : chain_(item, root.getId(), 0);
+      if (!above) throw new Error('Something in that list is not part of this site, so nothing was deleted.');
+      if (above.length) slugs[above[0].name] = 1;
+      else if (it.folder) slugs[item.getName()] = 1;
+      targets.push(item);
+    });
+  }
+  let deleted = 0, failed = 0;
+  targets.forEach(function (t) {
+    try { t.setTrashed(true); deleted++; } catch (err) { failed++; } // e.g. a file someone else owns
+  });
+  const keys = ['site_settings'];
+  Object.keys(slugs).forEach(function (s) { keys.push('list_' + s, 'ev_' + s, 'closed_' + s); });
+  CacheService.getScriptCache().removeAll(keys);
+  return { ok: true, deleted: deleted, failed: failed };
 }
 
 function str_(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
