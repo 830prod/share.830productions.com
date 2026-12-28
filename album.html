@@ -23,6 +23,7 @@
   .count small { display: block; font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
   @media (max-width: 600px) { .count { text-align: left; display: flex; align-items: baseline; gap: 12px; font-size: 40px; } .count small { margin: 0; } }
 
+  .tabs { flex-wrap: wrap; }
   .tabs { display: flex; gap: 28px; margin: 0 0 20px; }
   .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; cursor: pointer; color: var(--muted); font: 600 12px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; }
   .tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
@@ -96,8 +97,10 @@
   <div class="custom-blocks" data-blocks="top"></div>
 
   <div class="tabs" id="tabs" role="group" aria-label="Which photos" hidden>
-    <button type="button" data-tab="best" aria-pressed="true">Highlights <span id="nBest"></span></button>
-    <button type="button" data-tab="all" aria-pressed="false">Everything <span id="nAll"></span></button>
+    <button type="button" data-tab="excellent" aria-pressed="false">Excellent <span></span></button>
+    <button type="button" data-tab="good" aria-pressed="false">Good <span></span></button>
+    <button type="button" data-tab="poor" aria-pressed="false">Poor <span></span></button>
+    <button type="button" data-tab="all" aria-pressed="false">All <span></span></button>
   </div>
   <section class="grid" id="grid" aria-label="Guest photos"></section>
 
@@ -175,18 +178,21 @@
     $('empty').hidden = false; $('refresh').hidden = !!final;
   }
 
-  // Highlights: leaves out blurry and very dark shots, and keeps only the sharpest of a near-identical burst.
-  let everything = [], tab = 'best';
+  // Sorting, from the measurements taken on the guest's phone: s = sharpness, l = brightness, h = fingerprint.
+  // Poor: blurry, very dark or washed out. Excellent: sharp and well lit, and the best of any near-identical burst.
+  // Good: everything else, including photos that could not be measured. Nothing is deleted.
+  let everything = [], tab = '';
   const apart = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
-  function highlights(list) {
-    const good = list.filter(p => !(p.s !== undefined && p.s < 45) && !(p.l !== undefined && p.l < 35));
-    const kept = [];
-    good.slice().sort((a, b) => (b.s || 0) - (a.s || 0)).forEach(p => {
+  function grades(list) {
+    const out = new Map(), kept = [];
+    list.slice().sort((a, b) => (b.s || 0) - (a.s || 0)).forEach(p => {
+      if (p.s === undefined || p.l === undefined) return out.set(p.id, 'good');
+      if (p.s < 45 || p.l < 35 || p.l > 225) return out.set(p.id, 'poor');
       const twin = p.h && kept.some(k => k.h && Math.abs(k.at - p.at) < 120000 && apart(k.h, p.h) <= 8);
       if (!twin) kept.push(p);
+      out.set(p.id, !twin && p.s >= 250 && p.l >= 55 && p.l <= 200 ? 'excellent' : 'good');
     });
-    const ids = new Set(kept.map(p => p.id));
-    return list.filter(p => ids.has(p.id));
+    return out;
   }
   $('tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
@@ -195,18 +201,23 @@
 
   function show(all) {
     everything = all;
-    const best = highlights(all), sorted = best.length < all.length && best.length > 0;
-    $('tabs').hidden = !sorted;
-    $('nBest').textContent = best.length; $('nAll').textContent = all.length;
-    document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    const list = sorted && tab === 'best' ? best : all;
-    const key = list.map(p => p.id).join() + '|' + all.length;
+    const grade = grades(all), groups = { excellent: [], good: [], poor: [], all };
+    all.forEach(p => groups[grade.get(p.id)].push(p));
+    if (!tab && all.length) tab = groups.excellent.length ? 'excellent' : 'all';
+    $('tabs').hidden = !all.length;
+    document.querySelectorAll('[data-tab]').forEach(b => {
+      b.querySelector('span').textContent = groups[b.dataset.tab].length;
+      b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    });
+    const list = groups[tab] || all;
+    const key = tab + '|' + list.map(p => p.id).join() + '|' + all.length;
     if (key === shown) return; // nothing new: leave the grid alone
     shown = key; photos = list;
     $('countNum').textContent = list.length;
     $('countLabel').textContent = list.length === 1 ? 'Photo' : 'Photos';
     $('emptyTitle').textContent = S.t('emptyTitle');
     $('emptyText').textContent = S.t('emptyText');
+    if (all.length && !list.length) $('emptyText').textContent = 'None in this group.';
     $('empty').hidden = list.length > 0;
 
     const grid = $('grid'); grid.innerHTML = '';

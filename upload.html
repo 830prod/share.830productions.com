@@ -280,7 +280,6 @@
       <span class="fc-art" aria-hidden="true"></span>
       <span><b id="cardTitle">Open the film camera</b><span id="cardText"></span></span>
     </button>
-    <p class="note" id="capNote" aria-live="polite" hidden></p>
 
     <div class="step choose">
       <div class="field">
@@ -559,24 +558,20 @@
 
   const edit = () => batch[cur].edit;
 
-  // ================= Film roll and upload cap (per wedding, counted on this phone) =================
-  let rules = { roll: false, shots: 15, uploadCap: 0 };
+  // ================= Film roll (per wedding, counted on this phone). Camera-roll uploads have no limit =================
+  let rules = { roll: false, shots: 15 };
   const stored = k => { try { return +localStorage.getItem(k + event) || 0; } catch (e) { return memory[k] || 0; } };
   const memory = {};
   const store = (k, v) => { memory[k] = v; try { localStorage.setItem(k + event, v); } catch (e) {} };
   const shotsLeft = () => Math.max(0, rules.shots + stored('extra-') - stored('roll-'));
-  // Room left for camera-roll uploads: what has sent, plus what is still in the queue.
-  const capLeft = () => Math.max(0, rules.uploadCap - stored('cap-') - jobs.filter(j => !j.roll && j.state !== 'done').length);
 
   function paintRules() {
     $('roll').hidden = !rules.roll;
     if (rules.roll) paintCam(); else stopCamera();
-    const note = $('capNote'); note.hidden = !rules.uploadCap;
-    if (rules.uploadCap) note.textContent = capLeft() ? `Pick your best: you can upload ${capLeft()} more from your camera roll.` : 'You’ve sent all your camera-roll picks. Thank you.';
   }
   document.addEventListener('site-painted', e => {
     const ev = (e.detail && e.detail.event) || {};
-    rules = { roll: !!ev.roll, shots: ev.shots === undefined ? 15 : +ev.shots, uploadCap: +ev.uploadCap || 0 };
+    rules = { roll: !!ev.roll, shots: ev.shots === undefined ? 15 : +ev.shots };
     paintRules();
     if (rules.roll && !offered && !spent() && !flow.hidden && !editor.open && window.self === window.top) openCamera();
   });
@@ -618,9 +613,6 @@
   const cam = $('cam'), video = $('camVideo');
   let stream = null, starting = false, noLive = false, winding = false, firing = false, flashOn = false, torchOk = false, offered = false;
   const spent = () => !!rules.shots && !shotsLeft();
-  // While there is film left, the camera is the whole page: no close button, no way back to the upload screen.
-  // An unlimited roll never runs out, so it keeps its exits.
-  const locked = () => window.self === window.top && rules.roll && rules.shots > 0 && !spent() && !flow.hidden;
   const show = view => { cam.dataset.view = view; if (view !== 'shoot') stopCamera(); paintCam(); };
 
   function paintCam() {
@@ -641,8 +633,6 @@
     $('shoot').disabled = out || winding || (!stream && !noLive);
     $('camOff').hidden = !noLive;
     video.hidden = noLive;
-    cam.querySelector('.fc-view.start [data-close]').hidden = locked();
-    cam.querySelector('.fc-view.shoot [data-close]').style.visibility = locked() ? 'hidden' : '';
   }
 
   function openCamera() {
@@ -655,9 +645,7 @@
     document.documentElement.style.overflow = 'hidden';
     show(spent() ? 'end' : 'start');
   }
-  cam.addEventListener('cancel', e => { if (locked()) e.preventDefault(); }); // Escape, or Android's back gesture
   cam.addEventListener('close', () => {
-    if (locked()) { cam.showModal(); return; } // some browsers close it anyway
     const invite = cam.querySelector('.a2hs'); if (invite) document.body.append(invite);
     document.documentElement.style.overflow = '';
     stopCamera(); paintRules();
@@ -671,7 +659,7 @@
     if (stream || starting || noLive || spent()) return;
     starting = true;
     try {
-      const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+      const got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
       if (!cam.open || cam.dataset.view !== 'shoot') got.getTracks().forEach(t => t.stop()); // closed while asking
       else {
         stream = got; video.srcObject = stream;
@@ -734,13 +722,26 @@
   }
 
   // Keep exactly what the viewfinder showed.
-  function grab() {
-    const vw = video.videoWidth, vh = video.videoHeight, box = video.clientWidth / video.clientHeight || 3 / 4;
-    if (!vw || !vh) return Promise.resolve(null);
-    const w = Math.round(Math.min(vw, vh * box)), h = Math.round(w / box);
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    c.getContext('2d').drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
-    return new Promise(res => c.toBlob(res, 'image/jpeg', .95));
+  // Android can take a true full-resolution still; elsewhere (iPhone) the sharpest thing on offer is the video frame.
+  async function still() {
+    const track = stream && stream.getVideoTracks()[0];
+    if (!window.ImageCapture || !track) return null;
+    try {
+      const capture = new ImageCapture(track), caps = await capture.getPhotoCapabilities().catch(() => null);
+      const size = caps && caps.imageWidth ? { imageWidth: caps.imageWidth.max, imageHeight: caps.imageHeight.max } : {};
+      const blob = await Promise.race([capture.takePhoto(size), new Promise(res => setTimeout(res, 3000))]);
+      return blob ? loadImage(blob) : null;
+    } catch (e) { return null; }
+  }
+  async function grab() {
+    const box = video.clientWidth / video.clientHeight || 3 / 4;
+    const src = (await still()) || video;
+    const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
+    if (!sw || !sh) return null;
+    const w = Math.min(sw, sh * box), h = w / box, k = Math.min(1, C.MAX_EDGE / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(src, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, c.width, c.height);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', .97));
   }
 
   $('shoot').onclick = async () => {
@@ -787,15 +788,6 @@
     run();
   };
 
-  // The orange date in the corner, like the real thing.
-  function dateStamp(canvas) {
-    const x = canvas.getContext('2d'), size = Math.round(Math.min(canvas.width, canvas.height) * .045), d = new Date();
-    const two = n => String(n).padStart(2, '0');
-    x.font = `600 ${size}px "Courier New", monospace`; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
-    x.fillStyle = '#ff9a2e'; x.shadowColor = 'rgba(255, 90, 0, .8)'; x.shadowBlur = size * .35;
-    x.fillText(`${two(d.getMonth() + 1)} ${two(d.getDate())} '${two(d.getFullYear() % 100)}`, canvas.width - size * 1.2, canvas.height - size * 1.1);
-  }
-
   // ================= Quality check =================
   // Sharpness (variance of edges), brightness, and a 64-bit fingerprint for near-identical shots.
   function analyze(img) {
@@ -828,13 +820,8 @@
 
   function openEditor(fileList) {
     stopCamera(); paintRules();
-    let files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    const files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
     if (!files.length) return;
-    if (rules.uploadCap) {
-      const room = capLeft();
-      if (!room) { paintRules(); $('capNote').scrollIntoView({ block: 'center' }); return; }
-      if (files.length > room) { files = files.slice(0, room); $('capNote').textContent = `Only the first ${room} were added. That’s your limit.`; }
-    }
     warned = false; $('edWarn').hidden = true;
     batch = files.map(file => {
       const btn = document.createElement('button');
@@ -1068,7 +1055,6 @@
       active++; job.state = 'sending'; paintTile(job);
       send(job).then(ok => {
         job.state = ok ? 'done' : 'error'; paintTile(job);
-        if (ok && !job.roll) store('cap-', stored('cap-') + 1);
         active--; update(); pump(); paintRules();
       });
     }
@@ -1110,7 +1096,6 @@
       if (!job.thumbed) { job.thumbed = true; paint(job.tile.firstChild, img, job.edit, 240); }
       const meta = Object.assign(analyze(img), job.roll ? { r: 1 } : {});
       const full = paint(document.createElement('canvas'), img, job.edit, C.MAX_EDGE);
-      if (job.roll) dateStamp(full);
       const blob = await new Promise(res => full.toBlob(res, 'image/jpeg', C.JPEG_QUALITY));
       full.width = full.height = 0; // hand the memory back straight away
       if (blob) return { meta, data: await toBase64(blob), mimeType: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };

@@ -89,12 +89,12 @@ Admin → **Master override** browses the site's Drive folder and deletes any fo
 
 It is off until you add a **script property** named `MASTER_PASSWORD` in Apps Script (Project Settings → Script properties), different from the admin password, and redeploy. Don't put it in the code: this repository is public.
 
-## Film roll, limits and Highlights
+## Film roll and photo sorting
 
-Set per wedding (admin → the wedding → **Film roll & limits**):
+Set per wedding (admin → the wedding → **Film roll**):
 
-- **Film roll camera**: opening the upload page takes over the screen with a film camera in the wedding's colors: live viewfinder, one big shutter button, automatic winding, optional sounds (off by default), a choice of five films and a date stamp. Works held upright or sideways. 15 / 24 / 36 / unlimited shots, sent immediately with no retakes. At the end of the roll each phone gets one extra "One More Please!" shot. The camera can’t be closed until the roll is finished, so camera-roll uploading opens up afterwards (an unlimited roll can be closed any time). A web page cannot lock the phone itself: guests can still leave the browser. If the live camera is blocked, or for a flash on iPhone, the phone's own camera opens.
-- **Camera-roll cap**: "Best 5/10/15/25" per guest.
-- Both limits are counted on the guest's phone, so they are soft: another browser starts a fresh count.
+- **Film roll camera**: opening the upload page takes over the screen with a film camera in the wedding's colors: live viewfinder, one big shutter button, automatic winding, optional sounds (off by default), a choice of five films. Works held upright or sideways. 15 / 24 / 36 / unlimited shots, sent immediately with no retakes. At the end of the roll each phone gets one extra "One More Please!" shot. Guests can close it at any time and upload from their photos instead. If the live camera is blocked, or for a flash on iPhone, the phone's own camera opens.
+- **Camera-roll uploads**: no limit.
+- The film roll is counted on the guest’s phone, so it is a soft limit: another browser starts a fresh roll.
 
-Guests get one warning before sending a blurry or very dark photo. The couple's album opens on **Highlights**, which leaves out those and near-identical bursts; **Everything** shows all of it. Nothing is deleted. Photos uploaded before this update count as highlights.
+The couple's album sorts photos into **Excellent**, **Good**, **Poor** and **All**. Poor means blurry, very dark or washed out; Excellent means sharp and well lit; near-identical bursts keep one in Excellent. It is an automatic measurement, so it cannot judge faces or closed eyes. Nothing is deleted.
